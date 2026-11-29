@@ -159,7 +159,8 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 .pdd{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:6px}
 .pdd span{background:var(--in);border-radius:6px;text-align:center;font-size:11px;font-weight:800;color:var(--txt);padding:2px 0}
 .pdd i{display:block;font-style:normal;font-size:9.5px;color:var(--mut);font-weight:700}
-.qa{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.qa{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
+.qa button{grid-column:span 2}.qa button.milk,.qa button.pri2{grid-column:span 3}
 .qa button.milk{font-size:16px;padding:15px 6px}
 .qa button.pri2{background:var(--sel);border-color:var(--selb);color:var(--acc);font-size:16px;padding:15px 6px}
 .mk .sizes button{padding:14px}
@@ -186,6 +187,8 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 .actl button.dang{color:var(--red)}.actl button.armed{background:#dc2626;color:#fff;border-color:#dc2626}
 .btnrow{display:grid;grid-template-columns:2fr 1fr;gap:8px}.btnrow .btn{margin:0}
 .prow{grid-template-columns:1.4fr 1fr 1fr 34px}
+.crl{display:grid;grid-template-columns:44px 1fr auto;gap:6px;border-bottom:1px dashed var(--bd);padding:2px 0}
+.crl b.neg{color:var(--red)}.crl b.pos{color:var(--grn)}
 .warn{background:#422006;border:1px solid #a16207;color:#fde68a;border-radius:12px;padding:10px;font-size:13px;font-weight:700;margin-bottom:12px}
 #updCard{position:fixed;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top));z-index:70;max-width:420px;margin:auto;background:var(--bg);border:1px solid #a3e63599;border-radius:16px;padding:14px;box-shadow:0 8px 30px #000c;display:none}
 #updCard.on{display:block}
@@ -235,6 +238,7 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
       <button class="pri2" onclick="go('sales')">💰 بيع جديد</button>
       <button onclick="go('intake')">📝 وارد</button>
       <button onclick="go('exp');segExp('e')">🧾 مصروف</button>
+      <button onclick="go('credit')">💳 الآجل</button>
     </div>
     <div class="today" id="todayKpis"></div>
     <details class="cur" open><summary>📋 عمليات النهارده <span class="cnt" id="todayCnt">0</span></summary><div class="in" id="todayList"></div></details>
@@ -376,6 +380,25 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
     <details class="cur"><summary>💵 مدفوعات ورواتب الشهر <span class="cnt" id="payCnt">0</span></summary><div class="in" id="payList"></div></details>
   </section>
 
+  <!-- ===== 💳 الآجل ===== -->
+  <section class="tab" id="t-credit">
+    <div class="today" id="crTop"></div>
+    <details class="cur" id="crForm"><summary>➕ بيعة آجل لعميل</summary><div class="in">
+      <div class="grid">
+        <div class="full"><label>اسم العميل</label><input id="cr_name" list="crNames" placeholder="اكتب أو اختار"><datalist id="crNames"></datalist></div>
+        <div><label>التاريخ</label><input type="date" id="cr_date"></div>
+        <div><label>المنتج</label><select id="cr_product" onchange="crCalc(1)"></select></div>
+        <div class="full"><div class="seg" id="crSize" style="margin:0"><button class="on" data-z="كيلو" onclick="crSz('كيلو')">⚖️ كيلو</button><button data-z="نص كيلو" onclick="crSz('نص كيلو')">½ نص كيلو</button></div></div>
+        <div><label>العدد</label><div class="stepper"><button onclick="crStep(1)">+</button><input type="number" inputmode="numeric" id="cr_count" value="1" oninput="crCalc()"><button onclick="crStep(-1)">−</button></div></div>
+        <div><label>السعر</label><input type="number" inputmode="decimal" id="cr_price" oninput="crCalc()"></div>
+        <div class="full total"><span id="crDesc"></span><span id="crTotal">0</span></div>
+        <div class="full"><label>ملاحظات</label><input id="cr_notes" placeholder="اختياري"></div>
+        <div class="full"><button class="btn" onclick="saveCredit()">💾 سجّل على حسابه</button></div>
+      </div></div></details>
+    <div class="fbar"><input placeholder="🔎 دوّر على عميل" oninput="crQ=this.value;renderCredit()"></div>
+    <div id="crList"></div>
+  </section>
+
   <!-- ===== الملخص ===== -->
   <section class="tab" id="t-sum">
     <div class="card"><label>اختار الشهر</label><input type="month" id="sumMonth" onchange="loadSum()"></div>
@@ -443,7 +466,7 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 <div id="toast"></div>
 
 <script>
-const APP_V = 15;
+const APP_V = 16;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
@@ -490,7 +513,10 @@ function applyOp(s, op) {
   const arr = isL ? s[p.sheet] : s.data[p.sheet];
   if (!arr) return;
   const bal = id => s.balances[id] || (s.balances[id] = { due: 0, paid: 0 });
-  const eff = (r, sg) => { if (p.sheet === 'intake') bal(r.personId).due += sg * num(r.total); if (p.sheet === 'payments') bal(r.personId).paid += sg * num(r.amount); };
+  const crd = (k, n) => { if (!s.credit) return null; return s.credit[k] || (s.credit[k] = { name: n, due: 0, paid: 0, last: '', lastPay: '' }); };
+  const eff = (r, sg) => { if (p.sheet === 'intake') bal(r.personId).due += sg * num(r.total); if (p.sheet === 'payments') bal(r.personId).paid += sg * num(r.amount);
+    if (p.sheet === 'sales' && r.pay === 'آجل') { const c = crd(cKey(r.customer), String(r.customer || '').trim()); if (c) { c.due += sg * num(r.total); if (sg > 0 && r.date > c.last) c.last = r.date; } }
+    if (p.sheet === 'payments' && r.kind === 'عميل') { const c = crd(r.personId, r.name); if (c) c.paid += sg * num(r.amount); } };
   const i = arr.findIndex(x => x.id === (p.record ? p.record.id : p.id));
   if (op.action === 'add') {
     if (i > -1) return;
@@ -528,7 +554,7 @@ function updSync() {
 async function load(month) {
   try {
     const j = await api('load', { month });
-    const s = { month, products: j.products || [], suppliers: j.suppliers, farmers: j.farmers, balances: j.balances, data: Object.assign(emptyData(), j.data) };
+    const s = { month, products: j.products || [], suppliers: j.suppliers, farmers: j.farmers, balances: j.balances, credit: j.credit || null, data: Object.assign(emptyData(), j.data) };
     queue.forEach(op => applyOp(s, op));
     LS.set('kh_cache_' + month, s);
     return s;
@@ -554,6 +580,7 @@ function go(t) {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
   window.scrollTo(0, 0);
   if (t === 'sum') loadSum();
+  if (t === 'credit') { renderCredit(); crCalc(1); }
 }
 function segExp(k) {
   $('#expBox').style.display = k === 'e' ? '' : 'none'; $('#lossBox').style.display = k === 'l' ? '' : 'none';
@@ -576,6 +603,67 @@ function delTap(b, sheet, id) {
 }
 const delBtn = (sheet, id) => `<button class="ib del" onclick="delTap(this,'${sheet}','${esc(id)}')">🗑️</button>`;
 const edBtn = (sheet, id) => `<button class="ib" onclick="editRec('${sheet}','${esc(id)}')">✏️</button>`;
+
+/* ===== 💳 الآجل ===== */
+let crQ = '', crZ = 'كيلو';
+const cKey = n => 'c:' + (String(n || '').trim().replace(/\s+/g, ' ') || 'بدون اسم');
+function creditMap(s) {
+  if (s.credit) return s.credit;
+  const m = {}; const g = (k, n) => m[k] || (m[k] = { name: n, due: 0, paid: 0, last: '', lastPay: '' });
+  s.data.sales.filter(r => r.pay === 'آجل').forEach(r => { const c = g(cKey(r.customer), String(r.customer || '').trim() || 'بدون اسم'); c.due += num(r.total); if (r.date > c.last) c.last = r.date; });
+  s.data.payments.filter(r => r.kind === 'عميل').forEach(r => { const c = g(r.personId, r.name); c.paid += num(r.amount); });
+  return m;
+}
+function crSz(z) { crZ = z; document.querySelectorAll('#crSize button').forEach(b => b.classList.toggle('on', b.dataset.z === z)); crCalc(1); }
+function crStep(d) { $('#cr_count').value = Math.max(1, num($('#cr_count').value) + d); crCalc(); }
+function crCalc(setPrice) {
+  const p = st.products.find(x => x.name === $('#cr_product').value);
+  if (setPrice && p) $('#cr_price').value = prodPrice(p, crZ) || '';
+  const c = Math.max(1, num($('#cr_count').value)), pr = num($('#cr_price').value);
+  $('#crDesc').textContent = `${c} × ${crZ} = ${kg(c * SIZE[crZ])}`; $('#crTotal').textContent = money(c * pr);
+}
+function saveCredit() {
+  const name = $('#cr_name').value.trim().replace(/\s+/g, ' ');
+  if (!name) return toast('⚠️ اكتب اسم العميل');
+  const count = Math.max(1, num($('#cr_count').value)), price = num($('#cr_price').value);
+  if (!price) return toast('⚠️ حط السعر');
+  doOp('add', { sheet: 'sales', record: { id: uid(), date: $('#cr_date').value || today(), invoice: 'A' + Date.now().toString(36).slice(-5).toUpperCase(), product: $('#cr_product').value, size: crZ, count, qty: count * SIZE[crZ], price, total: count * price, customer: name, pay: 'آجل', notes: $('#cr_notes').value.trim() } });
+  $('#cr_count').value = 1; $('#cr_notes').value = ''; crCalc();
+  toast('✅ اتسجل على ' + name + ' ' + money(count * price));
+}
+function collect(key) {
+  const c = creditMap(st)[key]; if (!c) return; const rem = Math.max(0, Math.round((c.due - c.paid) * 100) / 100);
+  openForm('💵 تحصيل من ' + c.name + ' — عليه ' + money(c.due - c.paid), [['date', 'التاريخ', 'date'], ['amount', 'المبلغ', 'num'], ['notes', 'ملاحظات', 'text']], { date: today(), amount: rem || '', notes: '' }, v => {
+    if (!num(v.amount)) return toast('⚠️ اكتب المبلغ');
+    doOp('add', { sheet: 'payments', record: { id: uid(), date: v.date || today(), kind: 'عميل', personId: key, name: c.name, amount: num(v.amount), ptype: 'تحصيل', notes: v.notes } });
+    toast('✅ اتحصّل ' + money(v.amount) + ' من ' + c.name); return true;
+  });
+}
+function crMonth(s) {
+  const sold = s.data.sales.filter(r => r.pay === 'آجل').reduce((x, r) => x + num(r.total), 0);
+  const got = s.data.payments.filter(r => r.kind === 'عميل').reduce((x, r) => x + num(r.amount), 0);
+  return { sold, got, open: Math.max(0, sold - got) };
+}
+const CRO = new Set();
+function renderCredit() {
+  if (!$('#crList')) return;
+  const m = creditMap(st), ents = Object.entries(m), cm = crMonth(st);
+  const open = ents.reduce((x, [, c]) => x + Math.max(0, c.due - c.paid), 0), owing = ents.filter(([, c]) => c.due - c.paid > 0.01);
+  $('#crTop').innerHTML = `<div class="tp"><span>💳 فلوس الآجل اللي برّه</span><strong class="neg">${money(open)}</strong></div>
+    <div class="tg"><div><span>👥 عليهم فلوس</span><b>${owing.length}</b></div><div><span>📝 آجل الشهر</span><b>${money(cm.sold)}</b></div><div><span>✅ اتحصّل الشهر</span><b>${money(cm.got)}</b></div></div>`;
+  $('#crNames').innerHTML = ents.map(([, c]) => `<option value="${esc(c.name)}">`).join('');
+  const q = crQ.trim();
+  const list = ents.filter(([, c]) => !q || c.name.includes(q)).sort((a, b) => (b[1].due - b[1].paid) - (a[1].due - a[1].paid));
+  $('#crList').innerHTML = list.length ? list.map(([k, c]) => {
+    const rem = c.due - c.paid, rows = st.data.sales.filter(r => r.pay === 'آجل' && cKey(r.customer) === k), pays = st.data.payments.filter(r => r.kind === 'عميل' && r.personId === k);
+    const lines = [...rows.map(r => [r.date, `🧾 ${esc(r.product)} ${r.count} × ${esc(r.size)}`, '+' + fmt(r.total), 'neg']), ...pays.map(r => [r.date, '💵 تحصيل', '−' + fmt(r.amount), 'pos'])].sort((a, b) => b[0].localeCompare(a[0]));
+    return `<div class="person"><div class="top"><b>👤 ${esc(c.name)}</b><small class="hint">${c.last ? 'آخر آجل ' + +c.last.slice(8) + '/' + +c.last.slice(5, 7) : ''}</small></div>
+      <div class="stats"><div><span>اتسحب عليه</span><strong>${fmt(c.due)}</strong></div><div><span>دفع</span><strong>${fmt(c.paid)}</strong></div><div><span>عليه دلوقتي</span><strong class="${rem > 0.01 ? 'neg' : 'pos'}">${fmt(rem)}</strong></div></div>
+      <details class="pdet" ${CRO.has(k) ? 'open' : ''} ontoggle="this.open?CRO.add('${esc(k)}'):CRO.delete('${esc(k)}')"><summary>📋 كشف حساب الشهر</summary><div class="pd">${lines.length ? lines.map(l => `<div class="crl"><span>${+l[0].slice(8)}/${+l[0].slice(5, 7)}</span><span>${l[1]}</span><b class="${l[3]}">${l[2]}</b></div>`).join('') : 'مفيش حركة الشهر ده'}</div></details>
+      <div class="acts2"><button class="a1" onclick="collect('${esc(k)}')">💵 تحصيل</button><button class="a2" onclick="crAdd('${esc(c.name)}')">➕ آجل جديد</button><span></span></div></div>`;
+  }).join('') : '<div class="card empty">مفيش عملاء آجل لسه — سجّل من «بيعة آجل لعميل» فوق ☝️</div>';
+}
+function crAdd(name) { $('#cr_name').value = name; $('#crForm').open = true; $('#crForm').scrollIntoView({ behavior: 'smooth' }); }
 
 /* ===== 🥛 بيعة لبن سريعة ===== */
 let mkSize = 'كيلو';
@@ -881,12 +969,12 @@ const inRow = r => `<div class="item"><div class="t"><b>${r.shift === 'مسائ�
 const saRow = r => `<div class="item"><div class="t"><b>${esc(r.product)} <small>${r.count} × ${esc(r.size)}</small></b><small>${fmt(r.price)} · ${esc(r.pay)}${r.customer ? ' · ' + esc(r.customer) : ''}${r.invoice ? ' · ' + esc(r.invoice) : ''}</small></div><span class="v">${money(r.total)}</span>${acts('sales', r.id)}</div>`;
 const exRow = r => `<div class="item"><div class="t"><b>${esc(r.category)}</b><small>${esc(r.notes) || '—'}</small></div><span class="v">${money(r.amount)}</span>${acts('expenses', r.id)}</div>`;
 const loRow = r => `<div class="item"><div class="t"><b>⚠️ ${esc(r.reason)}</b><small>${kg(r.qty)}${r.notes ? ' · ' + esc(r.notes) : ''}</small></div><span class="v">${money(r.value)}</span>${acts('losses', r.id)}</div>`;
-const payRow = r => `<div class="item"><div class="t"><b>${r.ptype === 'سلفة' ? '💸 سلفة' : '✅ تقفيل'} · ${esc(r.name)} ${tag(r.kind)}</b><small>${esc(r.notes) || '—'}</small></div><span class="v">${money(r.amount)}</span>${acts('payments', r.id)}</div>`;
+const payRow = r => `<div class="item"><div class="t"><b>${r.kind === 'عميل' ? '💵 تحصيل آجل' : r.ptype === 'سلفة' ? '💸 سلفة' : '✅ تقفيل'} · ${esc(r.name)} ${r.kind === 'عميل' ? '' : tag(r.kind)}</b><small>${esc(r.notes) || '—'}</small></div><span class="v">${money(r.amount)}</span>${acts('payments', r.id)}</div>`;
 
 function totals(d, f = () => true) {
   const s = (a, k) => a.filter(f).reduce((x, r) => x + num(r[k]), 0);
   const CK = r => r.kind === 'مرحّل';
-  const t = { carry: d.intake.filter(f).filter(CK).reduce((x, r) => x + num(r.qty), 0), inQty: d.intake.filter(f).filter(r => !CK(r)).reduce((x, r) => x + num(r.qty), 0), inCost: s(d.intake, 'total'), sales: s(d.sales, 'total'), soldKg: s(d.sales, 'qty'), exp: s(d.expenses, 'amount'), lossQty: s(d.losses, 'qty'), lossVal: s(d.losses, 'value'), paid: s(d.payments, 'amount') };
+  const t = { carry: d.intake.filter(f).filter(CK).reduce((x, r) => x + num(r.qty), 0), inQty: d.intake.filter(f).filter(r => !CK(r)).reduce((x, r) => x + num(r.qty), 0), inCost: s(d.intake, 'total'), sales: s(d.sales, 'total'), soldKg: s(d.sales, 'qty'), exp: s(d.expenses, 'amount'), lossQty: s(d.losses, 'qty'), lossVal: s(d.losses, 'value'), paid: d.payments.filter(f).filter(r => r.kind !== 'عميل').reduce((x, r) => x + num(r.amount), 0) };
   t.profit = t.sales - t.inCost - t.exp; return t;
 }
 const kpi = (l, v, c = '') => `<div class="kpi ${c}"><span>${l}</span><strong>${v}</strong></div>`;
@@ -944,8 +1032,9 @@ function renderPeople() {
       <div class="acts2"><button class="a1" onclick="openPay('${pType}','${esc(p.id)}','تقفيل حساب')">✅ تقفيل الحساب</button><button class="a2" onclick="openPay('${pType}','${esc(p.id)}','سلفة')">💸 سلفة</button><button class="more" onclick="personActs('${esc(p.id)}')" aria-label="خيارات">⋯</button></div></div>`;
   }).join('') : `<div class="card empty">لسه مفيش ${pType === 'suppliers' ? 'موردين' : 'مزارعين'} — ضيف من تحت 👇</div>`)
     + (old.length ? `<details class="cur"><summary>🗂️ موردين قدام (مش بيورّدوا الشهر ده) <span class="cnt">${old.length}</span></summary><div class="in">${old.map(p => `<div class="item"><div class="t"><b>${esc(p.name)}</b><small>${fmt(p.price)} للكيلو</small></div><button class="ib" onclick="editPerson('${esc(p.id)}')">✏️</button></div>`).join('')}</div></details>` : '');
-  $('#payCnt').textContent = st.data.payments.length;
-  $('#payList').innerHTML = groupByDate(st.data.payments, payRow);
+  const spay = st.data.payments.filter(r => r.kind !== 'عميل');
+  $('#payCnt').textContent = spay.length;
+  $('#payList').innerHTML = groupByDate(spay, payRow);
 }
 function renderLists() {
   const s = filt(st.data.sales, 'sales'), i = filt(st.data.intake, 'intake'), e = filt(st.data.expenses, 'expenses');
@@ -966,7 +1055,8 @@ function fillSelects() {
 function renderAll() {
   if (selProd) selProd = st.products.find(p => p.id === selProd.id) || null;
   fillSelects(); fillPersonSelect(); renderProdGrid(); renderProdList();
-  renderHome(); renderLists(); renderPeople();
+  renderHome(); renderLists(); renderPeople(); renderCredit();
+  { const k = $('#cr_product').value; $('#cr_product').innerHTML = st.products.map(p => `<option>${esc(p.name)}</option>`).join(''); if (k) $('#cr_product').value = k; }
   if (!document.activeElement || !document.activeElement.closest('#dayGrid')) renderDayGrid();
   if (sumSt && $('#t-sum').classList.contains('on')) renderSum();
 }
@@ -981,7 +1071,9 @@ async function loadSum() {
 function renderSum() {
   const d = sumSt.data, t = totals(d);
   const days = new Set([...d.intake, ...d.sales, ...d.expenses].map(r => r.date)).size || 1;
-  $('#sumKpis').innerHTML = kpi('💵 صافي ربح الشهر', money(t.profit), 'big' + (t.profit < 0 ? ' neg' : '')) +
+  const cm = crMonth(sumSt), pNet = t.profit - cm.open;
+  $('#sumKpis').innerHTML = kpi('💵 صافي ربح الشهر (بعد خصم الآجل)', money(pNet), 'big' + (pNet < 0 ? ' neg' : '')) +
+    kpi('💳 آجل الشهر', money(cm.sold)) + kpi('✅ اتحصّل منه', money(cm.got)) + kpi('⏳ لسه برّه (اتخصم)', money(cm.open)) + kpi('💵 الربح قبل الآجل', money(t.profit)) +
     kpi('💰 المبيعات', money(t.sales)) + kpi('⚖️ اتباع', kg(t.soldKg)) + kpi('🛒 تكلفة الوارد', money(t.inCost)) + kpi('🥛 الوارد', kg(t.inQty)) +
     kpi('🧾 المصاريف', money(t.exp)) + kpi('📈 متوسط ربح اليوم', money(t.profit / days)) +
     kpi('⚠️ الخسارة', kg(t.lossQty) + ' · ' + money(t.lossVal)) + kpi('💵 المدفوع للموردين', money(t.paid));
@@ -1132,7 +1224,7 @@ function renderCharts() {
 let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (sumSt && $('#t-sum').classList.contains('on')) renderCharts(); }, 250); });
 
 /* ===== تشغيل ===== */
-function setDates() { ['dg_date', 'in_date', 'sa_date', 'ex_date', 'lo_date'].forEach(i => $('#' + i).value = today()); $('#sumMonth').value = curMonth(); }
+function setDates() { ['cr_date', 'dg_date', 'in_date', 'sa_date', 'ex_date', 'lo_date'].forEach(i => $('#' + i).value = today()); $('#sumMonth').value = curMonth(); }
 let lastDay = today();
 window.addEventListener('online', () => { toast('🌐 النت رجع — بيبعت التسجيلات'); flush(); });
 setInterval(() => { if (queue.length && navigator.onLine !== false) flush(); }, 20000);   // محاولة تلقائية كل 20 ثانية
