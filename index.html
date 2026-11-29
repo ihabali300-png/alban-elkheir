@@ -206,6 +206,11 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 .alrt.bad{border-color:#7f1d1d;background:#450a0a88}.alrt.bad span{color:var(--red)}
 .item.due b{color:var(--red)}
 .phw{display:flex;gap:6px}.phw input{flex:1;min-width:0}.phw .more{height:auto;width:44px;font-size:19px}
+.clm{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:10px}
+.clm button{border:1.5px solid var(--bd);background:var(--in);color:var(--txt);border-radius:14px;padding:10px 4px;font-family:inherit;font-weight:800;font-size:15px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.clm button b{font-size:24px}.clm button small{font-size:10.5px;color:var(--mut);font-weight:700}
+.clm button.on{border-color:var(--acc);background:var(--sel);color:var(--acc)}
+.clnote{background:var(--sel);border:1px solid var(--selb);border-radius:12px;padding:10px;font-size:13.5px;font-weight:700;margin-bottom:8px}.clnote b{color:var(--acc)}
 .negw{margin-top:8px;background:#450a0a;border:1px solid #7f1d1d;color:#fecaca;border-radius:10px;padding:8px 10px;font-size:12.5px;font-weight:700;line-height:1.6}
 .warn{background:#422006;border:1px solid #a16207;color:#fde68a;border-radius:12px;padding:10px;font-size:13px;font-weight:700;margin-bottom:12px}
 #updCard{position:fixed;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top));z-index:70;max-width:420px;margin:auto;background:var(--bg);border:1px solid #a3e63599;border-radius:16px;padding:14px;box-shadow:0 8px 30px #000c;display:none}
@@ -554,13 +559,18 @@ nav .dk{display:none}
 <div class="modal" id="mClose"><div class="sheet">
   <h2 id="clTitle">🌙 قفل اليوم</h2>
   <div class="stock" style="margin-bottom:10px"><span>🥛 متبقي من كمية اليوم</span><strong id="clLeft">0 <small>كيلو</small></strong></div>
-  <div class="hint" style="margin-bottom:8px">تحب تعمل إيه في الباقي؟ تقدر تقسمه زي ما انت عاوز 👇</div>
-  <div class="chips" style="flex-wrap:wrap;margin-bottom:10px"><button onclick="clSet(0)">↩️ كله فائض لبكرة</button><button onclick="clSet(1)">⚠️ كله هالك</button><button onclick="clSet(.5)">½ نص ونص</button></div>
-  <div class="grid">
-    <div><label>⚠️ هالك (كيلو)</label><input type="number" inputmode="decimal" id="cl_loss" oninput="clSync('l')"></div>
-    <div><label>↩️ فائض يترحّل لبكرة</label><input type="number" inputmode="decimal" id="cl_carry" oninput="clSync('c')"></div>
-    <div class="full"><label>سبب الهالك</label><select id="cl_reason"><option>هالك آخر اليوم</option><option>حموضة / فساد</option><option>انسكاب</option><option>عطل تبريد</option></select></div>
-    <div class="full total"><span>💸 قيمة الهالك التقريبية</span><span id="clVal">0</span></div>
+  <div class="hint" style="margin-bottom:8px">الكمية دي تضيفها تبع إيه؟ 👇</div>
+  <div class="clm" id="clModes">
+    <button data-m="carry" onclick="clMode('carry')"><b>↩️</b>فائض<small>يتضاف لكمية بكرة</small></button>
+    <button data-m="loss" onclick="clMode('loss')"><b>⚠️</b>هالك<small>اتباظ أو اترمى</small></button>
+    <button data-m="split" onclick="clMode('split')"><b>✂️</b>جزء وجزء<small>تقسمها بنفسك</small></button>
+  </div>
+  <div id="clCarryNote" class="clnote">✅ الـ <b id="clCN">0</b> كيلو هيتضافوا لـ«فائض امبارح» في كمية بكرة</div>
+  <div class="grid" id="clBox">
+    <div class="splitf"><label>⚠️ هالك (كيلو)</label><input type="number" inputmode="decimal" id="cl_loss" oninput="clSync('l')"></div>
+    <div class="splitf"><label>↩️ فائض لبكرة (كيلو)</label><input type="number" inputmode="decimal" id="cl_carry" oninput="clSync('c')"></div>
+    <div class="full lossf"><label>📝 سبب الهالك</label><select id="cl_reason"><option>هالك آخر اليوم</option><option>حموضة / فساد</option><option>انسكاب</option><option>عطل تبريد</option><option>مرتجع</option><option>أخرى</option></select></div>
+    <div class="full total lossf"><span>💸 قيمة الهالك التقريبية</span><span id="clVal">0</span></div>
   </div>
   <div class="btnrow" style="margin-top:6px"><button class="btn" onclick="saveClose()">✅ تمام، اقفل اليوم</button><button class="btn sec" onclick="clLater()">بعدين</button></div>
 </div></div>
@@ -569,7 +579,7 @@ nav .dk{display:none}
 <div id="toast"></div>
 
 <script>
-const APP_V = 30;
+const APP_V = 31;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
@@ -889,8 +899,16 @@ function openCloseDay(force) {
   if (!d) { if (force) toast('✅ مفيش باقي محتاج قفل'); return false; }
   clDate = d; clMax = dayLeft(d);
   $('#clTitle').textContent = '🌙 قفل يوم ' + dayName(d) + ' ' + (+d.slice(8)) + '/' + (+d.slice(5, 7));
-  $('#clLeft').innerHTML = `${fmt(clMax)} <small>كيلو</small>`; clSet(0);
+  $('#clLeft').innerHTML = `${fmt(clMax)} <small>كيلو</small>`; clMode('carry');
   $('#mClose').classList.add('on'); return true;
+}
+let clM = 'carry';
+function clMode(m) {
+  clM = m; document.querySelectorAll('#clModes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  document.querySelectorAll('#clBox .splitf').forEach(e => e.style.display = m === 'split' ? '' : 'none');
+  document.querySelectorAll('#clBox .lossf').forEach(e => e.style.display = m === 'carry' ? 'none' : '');
+  $('#clCarryNote').style.display = m === 'carry' ? '' : 'none'; $('#clCN').textContent = fmt(clMax);
+  clSet(m === 'loss' ? 1 : m === 'carry' ? 0 : .5);
 }
 function clSet(f) { const l = Math.round(clMax * f * 100) / 100; $('#cl_loss').value = l; $('#cl_carry').value = Math.round((clMax - l) * 100) / 100; clVal(); }
 function clSync(w) {
