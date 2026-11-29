@@ -205,6 +205,7 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 .alrt.warn2{border-color:#a16207;background:#42200688}.alrt.warn2 span{color:var(--amb)}
 .alrt.bad{border-color:#7f1d1d;background:#450a0a88}.alrt.bad span{color:var(--red)}
 .item.due b{color:var(--red)}
+.phw{display:flex;gap:6px}.phw input{flex:1;min-width:0}.phw .more{height:auto;width:44px;font-size:19px}
 .warn{background:#422006;border:1px solid #a16207;color:#fde68a;border-radius:12px;padding:10px;font-size:13px;font-weight:700;margin-bottom:12px}
 #updCard{position:fixed;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top));z-index:70;max-width:420px;margin:auto;background:var(--bg);border:1px solid #a3e63599;border-radius:16px;padding:14px;box-shadow:0 8px 30px #000c;display:none}
 #updCard.on{display:block}
@@ -420,12 +421,13 @@ nav .dk{display:none}
       <button class="on" onclick="segP('suppliers')">🚚 الموردين</button>
       <button onclick="segP('farmers')">👨‍🌾 المزارعين</button>
     </div>
+    <div class="today" id="pTotal"></div>
     <div id="peopleList"></div>
     <details class="cur" id="pForm"><summary id="pFormTitle">➕ إضافة مورد</summary><div class="in">
       <input type="hidden" id="p_id">
       <div class="grid">
         <div class="full"><label>الاسم</label><input id="p_name"></div>
-        <div><label>التليفون</label><input type="tel" id="p_phone"></div>
+        <div><label>التليفون</label><div class="phw"><input type="tel" id="p_phone"><button class="more" onclick="pickContact()" title="من أسماء الموبايل">📇</button></div></div>
         <div><label>سعر الكيلو</label><input type="number" inputmode="decimal" id="p_price"></div>
         <div class="full"><label>طريقة الحساب</label><select id="p_cycle"><option>أسبوعي</option><option>نص شهري</option><option selected>شهري</option></select></div>
         <div class="full"><label>ملاحظات</label><input id="p_notes" placeholder="اختياري"></div>
@@ -551,7 +553,7 @@ nav .dk{display:none}
 <div id="toast"></div>
 
 <script>
-const APP_V = 24;
+const APP_V = 25;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
@@ -1201,8 +1203,29 @@ function pDetails(p, mi) {
     <div class="pdd">${Array.from({ length: st.month === td.slice(0, 7) ? +td.slice(8) : dim(st.month) }, (_, i) => { const d = st.month + '-' + String(i + 1).padStart(2, '0'), q = days[d] || 0; return `<span class="${q ? '' : 'z'}"><i>${i + 1}</i>${fmt(q)}</span>`; }).join('')}</div>
   </div></details>`;
 }
+/* 📇 اختيار رقم من أسماء الموبايل */
+async function pickContact() {
+  if (window.KheirApp && KheirApp.pickContact) { KheirApp.pickContact(); return; }
+  if (navigator.contacts && navigator.contacts.select) {
+    try { const r = await navigator.contacts.select(['name', 'tel'], { multiple: false }); if (r && r[0]) onContactPicked({ name: (r[0].name || [])[0] || '', phone: (r[0].tel || [])[0] || '' }); } catch (e) {}
+    return;
+  }
+  toast(/KheirApk/.test(navigator.userAgent) ? '⚠️ نزّل آخر نسخة APK عشان الأسماء تشتغل' : '⚠️ اختيار الأسماء بيشتغل من الموبايل بس');
+}
+window.onContactPicked = c => {
+  if (!c || (!c.name && !c.phone)) return;
+  if (c.phone) $('#p_phone').value = c.phone.replace(/[\s-]/g, '');
+  if (c.name && !$('#p_name').value.trim()) $('#p_name').value = c.name;
+  $('#pForm').open = true; toast('📇 ' + (c.name || '') + ' ' + (c.phone || ''));
+};
 function renderPeople() {
   const arr = st[pType].filter(isActive), old = st[pType].filter(p => !isActive(p));
+  { const all = [...st.suppliers, ...st.farmers], owe = p => { const b = st.balances[p.id] || { due: 0, paid: 0 }; return b.due - b.paid; };
+    const tot = all.reduce((x, p) => x + Math.max(0, owe(p)), 0), cnt = all.filter(p => owe(p) > 0.01).length, over = all.reduce((x, p) => x + Math.max(0, -owe(p)), 0);
+    const m = st.data.intake.filter(r => r.kind !== 'مرحّل').reduce((x, r) => x + num(r.total), 0), sp = st.data.payments.filter(r => r.kind !== 'عميل');
+    const adv = sp.filter(r => r.ptype === 'سلفة').reduce((x, r) => x + num(r.amount), 0), set = sp.filter(r => r.ptype !== 'سلفة').reduce((x, r) => x + num(r.amount), 0);
+    $('#pTotal').innerHTML = `<div class="tp"><span>💰 إجمالي اللي عليّا للموردين</span><strong class="neg">${money(tot)}</strong></div>
+      <div class="tg"><div><span>👥 ليهم فلوس</span><b>${cnt}</b></div><div><span>🥛 حساب الشهر</span><b>${money(m)}</b></div><div><span>💸 سلف + ✅ اتصرف</span><b>${money(adv + set)}</b></div></div>${over > 0.01 ? `<div class="hint" style="margin-top:6px">ℹ️ فيه موردين واخدين زيادة عن حسابهم بإجمالي ${money(over)}</div>` : ''}`; }
   $('#peopleList').innerHTML = (arr.length ? arr.map(p => {
     const mi = st.data.intake.filter(r => r.personId === p.id), mq = mi.reduce((s, r) => s + num(r.qty), 0), md = mi.reduce((s, r) => s + num(r.total), 0);
     const b = st.balances[p.id] || { due: 0, paid: 0 }, rem = b.due - b.paid;

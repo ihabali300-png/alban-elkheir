@@ -3,18 +3,36 @@ package com.ihab.albankheir;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.ContactsContract;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
+import org.json.JSONObject;
 
 /** Full-screen WebView around the ألبان الخير web app (served from GitHub Pages, so it updates by itself). */
 public class MainActivity extends Activity {
     private static final String HOME = "https://ihabali300-png.github.io/alban-elkheir/";
+    private static final int PICK_CONTACT = 41;
     private WebView web;
+
+    /** Bridge used by the page: window.KheirApp.pickContact() → opens the phone's contacts. */
+    public class Bridge {
+        @JavascriptInterface public void pickContact() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
+                    startActivityForResult(i, PICK_CONTACT);
+                } catch (Exception e) { send(null, null); }
+            });
+        }
+        @JavascriptInterface public boolean hasContacts() { return true; }
+    }
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -26,6 +44,7 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setUserAgentString(s.getUserAgentString() + " KheirApk");
+        web.addJavascriptInterface(new Bridge(), "KheirApp");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -36,6 +55,28 @@ public class MainActivity extends Activity {
             }
         });
         if (saved != null) web.restoreState(saved); else web.loadUrl(HOME);
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != PICK_CONTACT) return;
+        if (res != RESULT_OK || data == null || data.getData() == null) { send(null, null); return; }
+        String name = null, phone = null;
+        try (Cursor c = getContentResolver().query(data.getData(), new String[]{
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER }, null, null, null)) {
+            if (c != null && c.moveToFirst()) { name = c.getString(0); phone = c.getString(1); }
+        } catch (Exception e) { }
+        send(name, phone);
+    }
+
+    private void send(String name, String phone) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("name", name == null ? "" : name);
+            o.put("phone", phone == null ? "" : phone);
+            final String js = "window.onContactPicked && window.onContactPicked(" + o.toString() + ")";
+            runOnUiThread(() -> web.evaluateJavascript(js, null));
+        } catch (Exception e) { }
     }
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
