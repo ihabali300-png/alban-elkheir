@@ -189,6 +189,8 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 .btnrow{display:grid;grid-template-columns:2fr 1fr;gap:8px}.btnrow .btn{margin:0}
 .prow{grid-template-columns:1.4fr 1fr 1fr 34px}
 .crl{display:grid;grid-template-columns:44px 1fr auto;gap:6px;border-bottom:1px dashed var(--bd);padding:2px 0}
+.crl.cx{grid-template-columns:40px 1fr auto auto;align-items:center}
+.xdel{border:0;background:var(--card2);border-radius:8px;padding:3px 6px;font-size:11px;line-height:1.4}
 .crl b.neg{color:var(--red)}.crl b.pos{color:var(--grn)}
 .hm{font-weight:800;color:var(--acc2);margin:10px 0 2px;font-size:13px}
 .crl.hl{grid-template-columns:40px 1fr auto;font-size:12px}
@@ -510,7 +512,7 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 <div id="toast"></div>
 
 <script>
-const APP_V = 22;
+const APP_V = 23;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
@@ -703,10 +705,10 @@ function renderCredit() {
   $('#crList').innerHTML = list.length ? list.map(([k, c]) => {
     const rem = c.due - c.paid, rows = st.data.sales.filter(r => r.pay === 'آجل' && cKey(r.customer) === k), pays = st.data.payments.filter(r => r.kind === 'عميل' && r.personId === k);
     const mDue = rows.reduce((x, r) => x + num(r.total), 0), mPaid = pays.reduce((x, r) => x + num(r.amount), 0), prev = Math.round((rem - (mDue - mPaid)) * 100) / 100;
-    const lines = [...rows.map(r => [r.date, `🧾 ${esc(r.product)} ${r.count} × ${esc(r.size)}`, '+' + fmt(r.total), 'neg']), ...pays.map(r => [r.date, '💵 تحصيل', '−' + fmt(r.amount), 'pos'])].sort((a, b) => b[0].localeCompare(a[0]));
+    const lines = [...rows.map(r => [r.date, `🧾 ${esc(r.product)} ${r.count} × ${esc(r.size)}`, '+' + fmt(r.total), 'neg', 'sales', r.id]), ...pays.map(r => [r.date, '💵 تحصيل', '−' + fmt(r.amount), 'pos', 'payments', r.id])].sort((a, b) => b[0].localeCompare(a[0]));
     return `<div class="person"><div class="top"><b>👤 ${esc(c.name)}</b><small class="hint">${c.last ? 'آخر آجل ' + +c.last.slice(8) + '/' + +c.last.slice(5, 7) : ''}</small></div>
       <div class="stats"><div><span>اتسحب عليه</span><strong>${fmt(c.due)}</strong></div><div><span>دفع</span><strong>${fmt(c.paid)}</strong></div><div><span>عليه دلوقتي</span><strong class="${rem > 0.01 ? 'neg' : 'pos'}">${fmt(rem)}</strong></div></div>
-      <details class="pdet" ${CRO.has(k) ? 'open' : ''} ontoggle="this.open?CRO.add('${esc(k)}'):CRO.delete('${esc(k)}')"><summary>📋 كشف حساب الشهر</summary><div class="pd">${prev ? `<div class="crl"><span>↩️</span><span>مرحّل من الشهور اللي فاتت</span><b class="${prev > 0 ? 'neg' : 'pos'}">${fmt(prev)}</b></div>` : ''}${lines.length ? lines.map(l => `<div class="crl"><span>${+l[0].slice(8)}/${+l[0].slice(5, 7)}</span><span>${l[1]}</span><b class="${l[3]}">${l[2]}</b></div>`).join('') : 'مفيش حركة الشهر ده'}<button class="cbtn" style="margin-top:8px;width:100%" onclick="crHistory('${esc(k)}')">📜 كل الحركة من أول ما بدأ</button></div></details>
+      <details class="pdet" ${CRO.has(k) ? 'open' : ''} ontoggle="this.open?CRO.add('${esc(k)}'):CRO.delete('${esc(k)}')"><summary>📋 كشف حساب الشهر</summary><div class="pd">${prev ? `<div class="crl"><span>↩️</span><span>مرحّل من الشهور اللي فاتت</span><b class="${prev > 0 ? 'neg' : 'pos'}">${fmt(prev)}</b></div>` : ''}${lines.length ? lines.map(l => `<div class="crl cx"><span>${+l[0].slice(8)}/${+l[0].slice(5, 7)}</span><span>${l[1]}</span><b class="${l[3]}">${l[2]}</b><button class="xdel" onclick="recActs('${l[4]}','${esc(l[5])}')" aria-label="تعديل أو مسح">✏️🗑️</button></div>`).join('') : 'مفيش حركة الشهر ده'}<button class="cbtn" style="margin-top:8px;width:100%" onclick="crHistory('${esc(k)}')">📜 كل الحركة من أول ما بدأ</button></div></details>
       <div class="acts2"><button class="a1" onclick="collect('${esc(k)}')">💵 تحصيل</button><button class="a2" onclick="crAdd('${esc(c.name)}')">➕ آجل جديد</button><span></span></div></div>`;
   }).join('') : '<div class="card empty">مفيش عملاء آجل لسه — سجّل من «بيعة آجل لعميل» فوق ☝️</div>';
 }
