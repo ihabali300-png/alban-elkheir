@@ -159,7 +159,11 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 .pdd{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:6px}
 .pdd span{background:var(--in);border-radius:6px;text-align:center;font-size:11px;font-weight:800;color:var(--txt);padding:2px 0}
 .pdd i{display:block;font-style:normal;font-size:9.5px;color:var(--mut);font-weight:700}
-.qa{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px;margin-bottom:12px}
+.qa{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.qa button.milk{font-size:16px;padding:15px 6px}
+.qa button.pri2{background:var(--sel);border-color:var(--selb);color:var(--acc);font-size:16px;padding:15px 6px}
+.mk .sizes button{padding:14px}
+.mk .total{font-size:18px;margin:10px 0}
 .qa button{border:1px solid var(--bd);background:var(--card);color:var(--txt);border-radius:14px;padding:12px 6px;font-family:inherit;font-weight:800;font-size:14px}
 .qa button.pri{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
 .qa button:active,.acts2 button:active{transform:scale(.97)}
@@ -227,7 +231,8 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
     <div id="setupWarn"></div>
     <div class="stock" id="stockCard"></div>
     <div class="qa">
-      <button class="pri" onclick="go('sales')">💰 بيع جديد</button>
+      <button class="pri milk" onclick="openMilk()">🥛 بيعة لبن</button>
+      <button class="pri2" onclick="go('sales')">💰 بيع جديد</button>
       <button onclick="go('intake')">📝 وارد</button>
       <button onclick="go('exp');segExp('e')">🧾 مصروف</button>
     </div>
@@ -423,12 +428,22 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
     <div class="grid"><div class="full"><button class="btn" id="edSave">💾 حفظ</button></div></div></div>
 </div>
 
+<div class="modal" id="mMilk" onclick="if(event.target===this)closeM('mMilk')"><div class="sheet mk">
+  <h2>🥛 بيعة لبن <small class="hint" id="mkDate"></small></h2>
+  <div class="sizes" id="mkSizes"></div>
+  <div class="grid" style="margin-top:10px">
+    <div><label>العدد</label><div class="stepper"><button onclick="mkStep(1)">+</button><input type="number" inputmode="numeric" id="mk_count" value="1" oninput="mkCalc()"><button onclick="mkStep(-1)">−</button></div></div>
+    <div><label>طريقة الدفع</label><select id="mk_pay"><option>كاش</option><option>آجل</option><option>تحويل</option></select></div>
+  </div>
+  <div class="total"><span id="mkDesc"></span><span id="mkTotal"></span></div>
+  <div class="btnrow"><button class="btn" onclick="saveMilk()">✅ بيع واحفظ</button><button class="btn sec" onclick="closeM('mMilk')">إلغاء</button></div>
+</div></div>
 <div class="modal" id="mAct" onclick="if(event.target===this)closeM('mAct')"><div class="sheet"><h2 id="actTitle"></h2><div id="actBody" class="actl"></div><button class="btn sec" onclick="closeM('mAct')">إلغاء</button></div></div>
 <div id="updCard"><div class="uh">🆕 الجديد في التحديث <b id="updVer"></b></div><ul id="updList"></ul><div class="ub"><button id="updNow">⟳ حدّث دلوقتي</button><button id="updLater">بعدين</button></div></div>
 <div id="toast"></div>
 
 <script>
-const APP_V = 14;
+const APP_V = 15;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
@@ -561,6 +576,28 @@ function delTap(b, sheet, id) {
 }
 const delBtn = (sheet, id) => `<button class="ib del" onclick="delTap(this,'${sheet}','${esc(id)}')">🗑️</button>`;
 const edBtn = (sheet, id) => `<button class="ib" onclick="editRec('${sheet}','${esc(id)}')">✏️</button>`;
+
+/* ===== 🥛 بيعة لبن سريعة ===== */
+let mkSize = 'كيلو';
+const milkProd = () => st.products.find(p => norm0(p.name) === 'لبن') || null;
+const norm0 = n => String(n || '').trim().replace(/\s+/g, '');
+const milkPrice = z => { const p = milkProd(); const v = p ? prodPrice(p, z) : 0; return v || (z === 'نص كيلو' ? 17.5 : 35); };
+function openMilk() {
+  $('#mk_count').value = 1; $('#mkDate').textContent = dayName(today()) + ' ' + today(); mkPick(mkSize);
+  $('#mMilk').classList.add('on');
+}
+function mkPick(z) {
+  mkSize = z;
+  $('#mkSizes').innerHTML = Object.keys(SIZE).map(x => `<button class="${x === mkSize ? 'on' : ''}" onclick="mkPick('${x}')">${x === 'كيلو' ? '⚖️ كيلو' : '½ نص كيلو'}<small>${money(milkPrice(x))}</small></button>`).join('');
+  mkCalc();
+}
+function mkStep(d) { $('#mk_count').value = Math.max(1, num($('#mk_count').value) + d); mkCalc(); }
+function mkCalc() { const c = Math.max(1, num($('#mk_count').value)); $('#mkDesc').textContent = `${c} × ${mkSize} = ${kg(c * SIZE[mkSize])}`; $('#mkTotal').textContent = money(c * milkPrice(mkSize)); }
+function saveMilk() {
+  const count = Math.max(1, num($('#mk_count').value)), price = milkPrice(mkSize), p = milkProd();
+  doOp('add', { sheet: 'sales', record: { id: uid(), date: today(), invoice: 'L' + Date.now().toString(36).slice(-5).toUpperCase(), product: p ? p.name : 'لبن', size: mkSize, count, qty: count * SIZE[mkSize], price, total: count * price, customer: '', pay: $('#mk_pay').value, notes: '' } });
+  closeM('mMilk'); toast('✅ اتباع ' + kg(count * SIZE[mkSize]) + ' لبن بـ ' + money(count * price));
+}
 
 /* ===== قايمة الخيارات (⋯) ===== */
 let ACTS = [];
