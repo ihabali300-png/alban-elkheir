@@ -1,0 +1,30 @@
+name: Build Windows app
+on:
+  push:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: desktop-build
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Build installer
+        working-directory: desktop
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win nsis --publish never
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop
+          name: ألبان الخير — نسخة الكمبيوتر
+          body: "نزّل Alban-Elkheir-Setup.exe وشغّله على ويندوز"
+          files: desktop/dist/Alban-Elkheir-Setup.exe
+          make_latest: false
+          overwrite_files: true
