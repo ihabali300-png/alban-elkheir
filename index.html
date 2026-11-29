@@ -466,7 +466,7 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 <div id="toast"></div>
 
 <script>
-const APP_V = 16;
+const APP_V = 17;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
@@ -642,7 +642,7 @@ function collect(key) {
 function crMonth(s) {
   const sold = s.data.sales.filter(r => r.pay === 'آجل').reduce((x, r) => x + num(r.total), 0);
   const got = s.data.payments.filter(r => r.kind === 'عميل').reduce((x, r) => x + num(r.amount), 0);
-  return { sold, got, open: Math.max(0, sold - got) };
+  return { sold, got, open: sold - got };   // بالسالب = اتحصّل من آجل شهور قبل كده فبيرجع للربح
 }
 const CRO = new Set();
 function renderCredit() {
@@ -656,10 +656,11 @@ function renderCredit() {
   const list = ents.filter(([, c]) => !q || c.name.includes(q)).sort((a, b) => (b[1].due - b[1].paid) - (a[1].due - a[1].paid));
   $('#crList').innerHTML = list.length ? list.map(([k, c]) => {
     const rem = c.due - c.paid, rows = st.data.sales.filter(r => r.pay === 'آجل' && cKey(r.customer) === k), pays = st.data.payments.filter(r => r.kind === 'عميل' && r.personId === k);
+    const mDue = rows.reduce((x, r) => x + num(r.total), 0), mPaid = pays.reduce((x, r) => x + num(r.amount), 0), prev = Math.round((rem - (mDue - mPaid)) * 100) / 100;
     const lines = [...rows.map(r => [r.date, `🧾 ${esc(r.product)} ${r.count} × ${esc(r.size)}`, '+' + fmt(r.total), 'neg']), ...pays.map(r => [r.date, '💵 تحصيل', '−' + fmt(r.amount), 'pos'])].sort((a, b) => b[0].localeCompare(a[0]));
     return `<div class="person"><div class="top"><b>👤 ${esc(c.name)}</b><small class="hint">${c.last ? 'آخر آجل ' + +c.last.slice(8) + '/' + +c.last.slice(5, 7) : ''}</small></div>
       <div class="stats"><div><span>اتسحب عليه</span><strong>${fmt(c.due)}</strong></div><div><span>دفع</span><strong>${fmt(c.paid)}</strong></div><div><span>عليه دلوقتي</span><strong class="${rem > 0.01 ? 'neg' : 'pos'}">${fmt(rem)}</strong></div></div>
-      <details class="pdet" ${CRO.has(k) ? 'open' : ''} ontoggle="this.open?CRO.add('${esc(k)}'):CRO.delete('${esc(k)}')"><summary>📋 كشف حساب الشهر</summary><div class="pd">${lines.length ? lines.map(l => `<div class="crl"><span>${+l[0].slice(8)}/${+l[0].slice(5, 7)}</span><span>${l[1]}</span><b class="${l[3]}">${l[2]}</b></div>`).join('') : 'مفيش حركة الشهر ده'}</div></details>
+      <details class="pdet" ${CRO.has(k) ? 'open' : ''} ontoggle="this.open?CRO.add('${esc(k)}'):CRO.delete('${esc(k)}')"><summary>📋 كشف حساب الشهر</summary><div class="pd">${prev ? `<div class="crl"><span>↩️</span><span>مرحّل من الشهور اللي فاتت</span><b class="${prev > 0 ? 'neg' : 'pos'}">${fmt(prev)}</b></div>` : ''}${lines.length ? lines.map(l => `<div class="crl"><span>${+l[0].slice(8)}/${+l[0].slice(5, 7)}</span><span>${l[1]}</span><b class="${l[3]}">${l[2]}</b></div>`).join('') : 'مفيش حركة الشهر ده'}</div></details>
       <div class="acts2"><button class="a1" onclick="collect('${esc(k)}')">💵 تحصيل</button><button class="a2" onclick="crAdd('${esc(c.name)}')">➕ آجل جديد</button><span></span></div></div>`;
   }).join('') : '<div class="card empty">مفيش عملاء آجل لسه — سجّل من «بيعة آجل لعميل» فوق ☝️</div>';
 }
@@ -1073,7 +1074,7 @@ function renderSum() {
   const days = new Set([...d.intake, ...d.sales, ...d.expenses].map(r => r.date)).size || 1;
   const cm = crMonth(sumSt), pNet = t.profit - cm.open;
   $('#sumKpis').innerHTML = kpi('💵 صافي ربح الشهر (بعد خصم الآجل)', money(pNet), 'big' + (pNet < 0 ? ' neg' : '')) +
-    kpi('💳 آجل الشهر', money(cm.sold)) + kpi('✅ اتحصّل منه', money(cm.got)) + kpi('⏳ لسه برّه (اتخصم)', money(cm.open)) + kpi('💵 الربح قبل الآجل', money(t.profit)) +
+    kpi('💳 آجل الشهر', money(cm.sold)) + kpi('✅ اتحصّل منه', money(cm.got)) + kpi(cm.open >= 0 ? '⏳ لسه برّه (اتخصم)' : '↩️ اتحصّل من شهور فاتت (اتضاف)', money(Math.abs(cm.open))) + kpi('💵 الربح قبل الآجل', money(t.profit)) +
     kpi('💰 المبيعات', money(t.sales)) + kpi('⚖️ اتباع', kg(t.soldKg)) + kpi('🛒 تكلفة الوارد', money(t.inCost)) + kpi('🥛 الوارد', kg(t.inQty)) +
     kpi('🧾 المصاريف', money(t.exp)) + kpi('📈 متوسط ربح اليوم', money(t.profit / days)) +
     kpi('⚠️ الخسارة', kg(t.lossQty) + ' · ' + money(t.lossVal)) + kpi('💵 المدفوع للموردين', money(t.paid));
