@@ -159,6 +159,29 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 .pdd{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:6px}
 .pdd span{background:var(--in);border-radius:6px;text-align:center;font-size:11px;font-weight:800;color:var(--txt);padding:2px 0}
 .pdd i{display:block;font-style:normal;font-size:9.5px;color:var(--mut);font-weight:700}
+.qa{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px;margin-bottom:12px}
+.qa button{border:1px solid var(--bd);background:var(--card);color:var(--txt);border-radius:14px;padding:12px 6px;font-family:inherit;font-weight:800;font-size:14px}
+.qa button.pri{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+.qa button:active,.acts2 button:active{transform:scale(.97)}
+.today{background:var(--card);border:1px solid var(--bd);border-radius:var(--r);padding:12px 14px;margin-bottom:12px}
+.today .tp{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px dashed var(--bd)}
+.today .tp span{font-size:13px;font-weight:800;color:var(--acc2)}
+.today .tp strong{font-size:26px;font-weight:800;color:var(--acc)}.today .tp strong.neg{color:var(--red)}
+.today .tg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding-top:8px;text-align:center}
+.today .tg span{display:block;font-size:11px;color:var(--mut);font-weight:700}
+.today .tg b{font-size:14px}
+#sync{font-size:11px;background:var(--card2);border:1px solid var(--bd);border-radius:20px;padding:5px 10px;white-space:nowrap;color:var(--txt);font-family:inherit;font-weight:700}
+#updBtn{display:none}#updBtn.has{display:block}
+.more{border:0;background:var(--card2);color:var(--mut);border-radius:10px;width:34px;height:34px;font-size:18px;font-weight:800;line-height:1;flex:none;font-family:inherit}
+.acts2{display:grid;grid-template-columns:1.6fr 1fr 34px;gap:6px;align-items:center}
+.acts2 button{border-radius:11px;padding:9px 6px;font-family:inherit;font-weight:800;font-size:13.5px;border:1px solid var(--bd)}
+.acts2 .a1{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+.acts2 .a2{background:var(--card2);color:var(--txt)}
+.actl{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.actl button{border:1px solid var(--bd);background:var(--in);color:var(--txt);border-radius:12px;padding:13px;font-family:inherit;font-weight:800;font-size:15px;text-align:start}
+.actl button.dang{color:var(--red)}.actl button.armed{background:#dc2626;color:#fff;border-color:#dc2626}
+.btnrow{display:grid;grid-template-columns:2fr 1fr;gap:8px}.btnrow .btn{margin:0}
+.prow{grid-template-columns:1.4fr 1fr 1fr 34px}
 .warn{background:#422006;border:1px solid #a16207;color:#fde68a;border-radius:12px;padding:10px;font-size:13px;font-weight:700;margin-bottom:12px}
 #updCard{position:fixed;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top));z-index:70;max-width:420px;margin:auto;background:var(--bg);border:1px solid #a3e63599;border-radius:16px;padding:14px;box-shadow:0 8px 30px #000c;display:none}
 #updCard.on{display:block}
@@ -193,10 +216,9 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 
 <header>
   <h1><span id="shopName">ألبان الخير</span><small id="todayLbl"></small></h1>
-  <span id="sync">✅</span>
-  <button class="hbtn" id="updBtn" title="تحديث">⟳</button>
-  <button class="hbtn" onclick="reloadAll()">🔄</button>
-  <button class="hbtn" onclick="openSettings()">⚙️</button>
+  <button id="sync" onclick="reloadAll()" title="دوس للتحديث من الشيت">✅</button>
+  <button class="hbtn" id="updBtn" title="تحديث التطبيق">⟳</button>
+  <button class="hbtn" onclick="openSettings()" title="الإعدادات">⚙️</button>
 </header>
 
 <main>
@@ -204,15 +226,12 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
   <section class="tab on" id="t-home">
     <div id="setupWarn"></div>
     <div class="stock" id="stockCard"></div>
-    <div class="kpis" id="todayKpis"></div>
-    <div class="tiles">
-      <button onclick="go('sales')"><b>💰</b>بيع</button>
-      <button onclick="go('intake')"><b>🥛</b>وارد</button>
-      <button onclick="go('exp');segExp('e')"><b>🧾</b>مصروف</button>
-      <button onclick="go('exp');segExp('l')"><b>⚠️</b>خسارة</button>
-      <button onclick="go('people')"><b>🚚</b>الموردين</button>
-      <button onclick="go('sum')"><b>📊</b>الملخص</button>
+    <div class="qa">
+      <button class="pri" onclick="go('sales')">💰 بيع جديد</button>
+      <button onclick="go('intake')">📝 وارد</button>
+      <button onclick="go('exp');segExp('e')">🧾 مصروف</button>
     </div>
+    <div class="today" id="todayKpis"></div>
     <details class="cur" open><summary>📋 عمليات النهارده <span class="cnt" id="todayCnt">0</span></summary><div class="in" id="todayList"></div></details>
   </section>
 
@@ -240,15 +259,14 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
         <div><label>التاريخ</label><input type="date" id="sa_date"></div>
         <div><label>طريقة الدفع</label><select id="sa_pay"><option>كاش</option><option>آجل</option><option>تحويل</option></select></div>
         <div class="full"><label>العميل</label><input id="sa_customer" placeholder="اختياري"></div>
-        <div class="full"><button class="btn" onclick="saveCart()">💾 حفظ الفاتورة</button></div>
-        <div class="full"><button class="btn sec" onclick="clearCart()">إلغاء الفاتورة</button></div>
+        <div class="full btnrow"><button class="btn" onclick="saveCart()">💾 حفظ الفاتورة</button><button class="btn sec" onclick="clearCart()">إلغاء</button></div>
       </div>
     </div>
     <details class="cur"><summary>📅 مبيعات الشهر <span class="cnt" id="salesCnt">0</span></summary><div class="in">
       <div class="fbar"><input placeholder="🔎 دوّر" oninput="setF('sales','q',this.value)"><input type="date" onchange="setF('sales','d',this.value)"></div>
       <div id="salesList"></div></div></details>
     <details class="cur"><summary>🧀 المنتجات والأسعار</summary><div class="in">
-      <div class="hint" style="margin-bottom:6px">💡 اكتب سعر الكيلو وسعر النص كيلو لكل منتج، ودوس 💾</div>
+      <div class="hint" style="margin-bottom:6px">💡 اكتب سعر الكيلو والنص كيلو، وبيتحفظ لوحده</div>
       <div class="prow" style="border:0"><span class="hint">المنتج</span><span class="hint">الكيلو</span><span class="hint">النص</span><span></span></div>
       <div id="prodList"></div>
       <div class="grid" style="margin-top:10px">
@@ -405,11 +423,12 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
     <div class="grid"><div class="full"><button class="btn" id="edSave">💾 حفظ</button></div></div></div>
 </div>
 
+<div class="modal" id="mAct" onclick="if(event.target===this)closeM('mAct')"><div class="sheet"><h2 id="actTitle"></h2><div id="actBody" class="actl"></div><button class="btn sec" onclick="closeM('mAct')">إلغاء</button></div></div>
 <div id="updCard"><div class="uh">🆕 الجديد في التحديث <b id="updVer"></b></div><ul id="updList"></ul><div class="ub"><button id="updNow">⟳ حدّث دلوقتي</button><button id="updLater">بعدين</button></div></div>
 <div id="toast"></div>
 
 <script>
-const APP_V = 13;
+const APP_V = 14;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
@@ -543,6 +562,32 @@ function delTap(b, sheet, id) {
 const delBtn = (sheet, id) => `<button class="ib del" onclick="delTap(this,'${sheet}','${esc(id)}')">🗑️</button>`;
 const edBtn = (sheet, id) => `<button class="ib" onclick="editRec('${sheet}','${esc(id)}')">✏️</button>`;
 
+/* ===== قايمة الخيارات (⋯) ===== */
+let ACTS = [];
+function openActs(title, items) {
+  ACTS = items; $('#actTitle').textContent = title;
+  $('#actBody').innerHTML = items.map((a, i) => `<button class="${a.danger ? 'dang' : ''}" onclick="runAct(${i},this)">${a.label}</button>`).join('');
+  $('#mAct').classList.add('on');
+}
+function runAct(i, b) {
+  const a = ACTS[i];
+  if (a.danger && !b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = '⚠️ دوس تاني للتأكيد'; return; }
+  closeM('mAct'); a.fn();
+}
+const SNAME = { intake: 'وارد', sales: 'بيعة', expenses: 'مصروف', losses: 'خسارة', payments: 'دفعة' };
+function recActs(sheet, id) {
+  openActs('العملية دي: ' + SNAME[sheet], [{ label: '✏️ تعديل', fn: () => editRec(sheet, id) }, { label: '🗑️ مسح', danger: 1, fn: () => { doOp('delete', { sheet, id }); toast('🗑️ اتمسحت'); } }]);
+}
+function personActs(id) {
+  const p = st[pType].find(x => x.id === id); if (!p) return;
+  openActs(p.name, [...(p.phone ? [{ label: '📞 اتصال ' + p.phone, fn: () => location.href = 'tel:' + p.phone }] : []),
+    { label: '✏️ تعديل البيانات', fn: () => editPerson(id) }, { label: '🗑️ مسح ' + PERSON[pType], danger: 1, fn: () => { doOp('delete', { sheet: pType, id }); toast('🗑️ اتمسح'); } }]);
+}
+function prodActs(id) {
+  const p = st.products.find(x => x.id === id); if (!p) return;
+  openActs(p.name, [{ label: '🗑️ مسح المنتج', danger: 1, fn: () => { doOp('delete', { sheet: 'products', id }); toast('🗑️ اتمسح'); } }]);
+}
+
 /* ===== البيع ===== */
 function prodPrice(p, size) { return num(size === 'نص كيلو' ? p.priceHalf : p.priceKg); }
 function pickProd(id) {
@@ -608,7 +653,7 @@ function renderProdGrid() {
     : '<div class="empty" style="grid-column:1/-1">ضيف المنتجات من «المنتجات والأسعار» تحت 👇</div>';
 }
 function renderProdList() {
-  $('#prodList').innerHTML = st.products.map(p => `<div class="prow"><b>${esc(p.name)}</b><input type="number" inputmode="decimal" id="pk_${esc(p.id)}" value="${num(p.priceKg) || ''}"><input type="number" inputmode="decimal" id="ph_${esc(p.id)}" value="${num(p.priceHalf) || ''}"><span style="display:flex;gap:4px"><button class="ib" onclick="saveProd('${esc(p.id)}')">💾</button>${delBtn('products', p.id)}</span></div>`).join('') || '<div class="empty">مفيش منتجات 📭</div>';
+  $('#prodList').innerHTML = st.products.map(p => `<div class="prow"><b>${esc(p.name)}</b><input type="number" inputmode="decimal" id="pk_${esc(p.id)}" onchange="saveProd('${esc(p.id)}')" value="${num(p.priceKg) || ''}"><input type="number" inputmode="decimal" id="ph_${esc(p.id)}" onchange="saveProd('${esc(p.id)}')" value="${num(p.priceHalf) || ''}"><button class="more" onclick="prodActs('${esc(p.id)}')" aria-label="خيارات">⋯</button></div>`).join('') || '<div class="empty">مفيش منتجات 📭</div>';
 }
 
 /* ===== الوارد ===== */
@@ -794,7 +839,7 @@ function groupByDate(arr, rowFn) {
   return Object.keys(g).map(d => `<span class="day">${dayName(d)} ${d}</span>` + g[d].map(rowFn).join('')).join('');
 }
 const tag = k => `<span class="badge ${k === 'مورد' ? 'b-s' : k === 'مرحّل' ? 'b-c' : 'b-f'}">${esc(k)}</span>`;
-const acts = (s, id) => edBtn(s, id) + delBtn(s, id);
+const acts = (s, id) => `<button class="more" onclick="recActs('${s}','${esc(id)}')" aria-label="خيارات">⋯</button>`;
 const inRow = r => `<div class="item"><div class="t"><b>${r.shift === 'مسائي' ? '🌙' : '🌅'} ${esc(r.name)} ${tag(r.kind)}</b><small>${esc(r.product || '')} · ${kg(r.qty)} × ${fmt(r.price)}${r.notes ? ' · ' + esc(r.notes) : ''}</small></div><span class="v">${money(r.total)}</span>${acts('intake', r.id)}</div>`;
 const saRow = r => `<div class="item"><div class="t"><b>${esc(r.product)} <small>${r.count} × ${esc(r.size)}</small></b><small>${fmt(r.price)} · ${esc(r.pay)}${r.customer ? ' · ' + esc(r.customer) : ''}${r.invoice ? ' · ' + esc(r.invoice) : ''}</small></div><span class="v">${money(r.total)}</span>${acts('sales', r.id)}</div>`;
 const exRow = r => `<div class="item"><div class="t"><b>${esc(r.category)}</b><small>${esc(r.notes) || '—'}</small></div><span class="v">${money(r.amount)}</span>${acts('expenses', r.id)}</div>`;
@@ -822,8 +867,8 @@ function renderHome() {
       <div class="eqb tot"><span>🥛 المتبقي</span><b>${fmt(left)}</b><small>من ${fmt(avail)} كيلو</small></div></div>
     <div class="bar"><i style="width:${pctL}%"></i></div>
     <div class="row"><span>💰 اتباع <b>${fmt(t.soldKg)}</b>${t.lossQty ? ` · ⚠️ خسارة <b>${fmt(t.lossQty)}</b>` : ''}</span><span>${avail ? Math.round(pctL) + '% باقي' : 'لسه مفيش وارد'}</span></div>`;
-  $('#todayKpis').innerHTML = kpi('💵 ربح النهارده', money(t.profit), 'big' + (t.profit < 0 ? ' neg' : '')) +
-    kpi('💰 المبيعات', money(t.sales)) + kpi('⚖️ اتباع', kg(t.soldKg)) + kpi('🥛 الوارد', kg(t.inQty)) + kpi('🧾 المصاريف', money(t.exp));
+  $('#todayKpis').innerHTML = `<div class="tp"><span>💵 ربح النهارده</span><strong class="${t.profit < 0 ? 'neg' : ''}">${money(t.profit)}</strong></div>
+    <div class="tg"><div><span>💰 المبيعات</span><b>${money(t.sales)}</b></div><div><span>🛒 تكلفة الوارد</span><b>${money(t.inCost)}</b></div><div><span>🧾 المصاريف</span><b>${money(t.exp)}</b></div></div>`;
   const all = [
     ...st.data.sales.filter(r => r.date === td).map(r => [r, saRow]), ...st.data.intake.filter(r => r.date === td).map(r => [r, inRow]),
     ...st.data.expenses.filter(r => r.date === td).map(r => [r, exRow]), ...st.data.losses.filter(r => r.date === td).map(r => [r, loRow]),
@@ -859,9 +904,7 @@ function renderPeople() {
       ${(() => { const cy = p.cycle || 'شهري', per = periods(cy, st.month).find(x => today() >= x.from && today() <= x.to) || periods(cy, st.month)[0], o = perStats(st, p.id, per);
         return `<div class="per">📅 حساب <b>${cy}</b> — الفترة <b>${perLbl(per, st.month)}</b>: ${fmt(o.kg)} كيلو = ${fmt(o.amt)}${o.adv ? ` · سلف <b style="color:var(--red)">${fmt(o.adv)}</b>` : ''}${o.set ? ` · اتصرف ${fmt(o.set)}` : ''} · الصافي <b>${fmt(o.net)}</b></div>`; })()}
       ${pDetails(p, mi)}
-      <div class="acts"><button class="btn sm" onclick="openPay('${pType}','${esc(p.id)}','تقفيل حساب')">✅ تقفيل</button><button class="ib" onclick="openPay('${pType}','${esc(p.id)}','سلفة')">💸 سلفة</button>
-      ${p.phone ? `<a class="btn sm sec" style="text-decoration:none" href="tel:${esc(p.phone)}">📞 اتصال</a>` : ''}
-      <button class="ib" onclick="editPerson('${esc(p.id)}')">✏️ تعديل</button>${delBtn(pType, p.id)}</div></div>`;
+      <div class="acts2"><button class="a1" onclick="openPay('${pType}','${esc(p.id)}','تقفيل حساب')">✅ تقفيل الحساب</button><button class="a2" onclick="openPay('${pType}','${esc(p.id)}','سلفة')">💸 سلفة</button><button class="more" onclick="personActs('${esc(p.id)}')" aria-label="خيارات">⋯</button></div></div>`;
   }).join('') : `<div class="card empty">لسه مفيش ${pType === 'suppliers' ? 'موردين' : 'مزارعين'} — ضيف من تحت 👇</div>`)
     + (old.length ? `<details class="cur"><summary>🗂️ موردين قدام (مش بيورّدوا الشهر ده) <span class="cnt">${old.length}</span></summary><div class="in">${old.map(p => `<div class="item"><div class="t"><b>${esc(p.name)}</b><small>${fmt(p.price)} للكيلو</small></div><button class="ib" onclick="editPerson('${esc(p.id)}')">✏️</button></div>`).join('')}</div></details>` : '');
   $('#payCnt').textContent = st.data.payments.length;
