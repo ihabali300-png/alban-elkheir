@@ -555,10 +555,10 @@ nav .dk{display:none}
   <h2 id="clTitle">🌙 قفل اليوم</h2>
   <div class="stock" style="margin-bottom:10px"><span>🥛 متبقي من كمية اليوم</span><strong id="clLeft">0 <small>كيلو</small></strong></div>
   <div class="hint" style="margin-bottom:8px">تحب تعمل إيه في الباقي؟ تقدر تقسمه زي ما انت عاوز 👇</div>
-  <div class="chips" style="flex-wrap:wrap;margin-bottom:10px"><button onclick="clSet(0)">↩️ كله يترحّل</button><button onclick="clSet(1)">⚠️ كله هالك</button><button onclick="clSet(.5)">½ نص ونص</button></div>
+  <div class="chips" style="flex-wrap:wrap;margin-bottom:10px"><button onclick="clSet(0)">↩️ كله فائض لبكرة</button><button onclick="clSet(1)">⚠️ كله هالك</button><button onclick="clSet(.5)">½ نص ونص</button></div>
   <div class="grid">
     <div><label>⚠️ هالك (كيلو)</label><input type="number" inputmode="decimal" id="cl_loss" oninput="clSync('l')"></div>
-    <div><label>↩️ يترحّل لليوم الجديد</label><input type="number" inputmode="decimal" id="cl_carry" oninput="clSync('c')"></div>
+    <div><label>↩️ فائض يترحّل لبكرة</label><input type="number" inputmode="decimal" id="cl_carry" oninput="clSync('c')"></div>
     <div class="full"><label>سبب الهالك</label><select id="cl_reason"><option>هالك آخر اليوم</option><option>حموضة / فساد</option><option>انسكاب</option><option>عطل تبريد</option></select></div>
     <div class="full total"><span>💸 قيمة الهالك التقريبية</span><span id="clVal">0</span></div>
   </div>
@@ -569,7 +569,7 @@ nav .dk{display:none}
 <div id="toast"></div>
 
 <script>
-const APP_V = 29;
+const APP_V = 30;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
@@ -903,7 +903,7 @@ function saveClose() {
   const l = Math.min(clMax, Math.max(0, num($('#cl_loss').value)));
   if (l > 0) doOp('add', { sheet: 'losses', record: { id: uid(), date: clDate, qty: l, value: Math.round(l * avgCost(clDate) * 100) / 100, reason: $('#cl_reason').value, notes: 'قفل اليوم' } });
   putSet('lastClosed', clDate); closeM('mClose');
-  toast(`✅ اتقفل اليوم: ${fmt(l)} هالك · ${fmt(clMax - l)} يترحّل`);
+  toast(`✅ اتقفل اليوم: ${fmt(l)} هالك · ${fmt(clMax - l)} فائض اتضاف لبكرة`);
 }
 function clLater() { clSnooze = Date.now() + 30 * 60000; closeM('mClose'); }
 function checkCloseDay() { if (Date.now() < clSnooze || $('#mClose').classList.contains('on') || document.querySelector('.modal.on')) return; openCloseDay(false); }
@@ -1253,7 +1253,7 @@ function renderHome() {
   sp.innerHTML = `🥛 باقي <b>${fmt(left)}</b> من ${fmt(avail)} كيلو`;
   const sc = $('#stockCard'); sc.className = 'stock' + (avail && left <= 0 ? ' out' : avail && pctL < 20 ? ' low' : '');
   sc.innerHTML = `<div class="eq"><div class="eqb"><span>📥 وارد النهارده</span><b>${fmt(iLeft)}</b><small>من ${fmt(t.inQty)} كيلو</small></div><i class="sign">+</i>
-      <div class="eqb"><span>↩️ باقي امبارح</span><b>${fmt(cLeft)}</b><small>من ${fmt(carry)} كيلو</small></div><i class="sign">=</i>
+      <div class="eqb"><span>↩️ فائض امبارح</span><b>${fmt(cLeft)}</b><small>من ${fmt(carry)} كيلو</small></div><i class="sign">=</i>
       <div class="eqb tot"><span>🥛 المتبقي</span><b>${fmt(left)}</b><small>من ${fmt(avail)} كيلو</small></div></div>
     <div class="bar"><i style="width:${pctL}%"></i></div>
     <div class="row"><span>💰 اتباع <b>${fmt(t.soldKg)}</b>${t.lossQty ? ` · ⚠️ خسارة <b>${fmt(t.lossQty)}</b>` : ''}</span><span>${avail ? Math.round(pctL) + '% باقي' : 'لسه مفيش وارد'}</span></div>${left < -0.01 ? `<div class="negw">⚠️ اتباع ${fmt(-left)} كيلو زيادة عن الموجود — يا إما فيه وارد ماتسجلش، يا إما بيعة اتسجلت غلط. راجع «عمليات النهارده».</div>` : ''}`;
