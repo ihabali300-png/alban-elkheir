@@ -145,6 +145,20 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 .eqb.tot{background:var(--sel);border-color:var(--selb)}.eqb.tot b{color:var(--acc)}
 .sign{flex:none;align-self:center;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:20px;font-weight:800;color:var(--acc);background:var(--bg);box-shadow:inset 2px 2px 4px #0008,inset -1px -1px 2px #fff2}
 .stock .lft{color:var(--acc);font-size:16px}
+.pdet{margin:0 0 8px}
+.pdet summary{list-style:none;cursor:pointer;font-size:12.5px;font-weight:800;color:var(--acc2);padding:4px 2px;display:flex;align-items:center;gap:5px}
+.pdet summary::-webkit-details-marker{display:none}
+.pdet summary::after{content:'▾';transition:.25s;color:var(--mut)}
+.pdet[open] summary::after{transform:rotate(180deg)}
+.pdet .pd{font-size:11.5px;line-height:1.9;color:var(--mut);background:var(--card);border-radius:10px;padding:8px 10px;animation:curtain .3s ease-out;transform-origin:top}
+.pdet .pd b{color:var(--txt)}
+.pdet .pdk{font-size:13px;color:var(--acc2)}.pdet .pdk b{color:var(--acc);font-size:15px}
+@keyframes curtain{from{opacity:0;transform:scaleY(.6)}to{opacity:1;transform:none}}
+.pdp{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:2px 8px;margin:6px 0;text-align:center}
+.pdp i{font-style:normal;font-size:10.5px;color:var(--mut);border-bottom:1px solid var(--bd)}
+.pdd{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:6px}
+.pdd span{background:var(--in);border-radius:6px;text-align:center;font-size:11px;font-weight:800;color:var(--txt);padding:2px 0}
+.pdd i{display:block;font-style:normal;font-size:9.5px;color:var(--mut);font-weight:700}
 .warn{background:#422006;border:1px solid #a16207;color:#fde68a;border-radius:12px;padding:10px;font-size:13px;font-weight:700;margin-bottom:12px}
 #updCard{position:fixed;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top));z-index:70;max-width:420px;margin:auto;background:var(--bg);border:1px solid #a3e63599;border-radius:16px;padding:14px;box-shadow:0 8px 30px #000c;display:none}
 #updCard.on{display:block}
@@ -395,7 +409,7 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 <div id="toast"></div>
 
 <script>
-const APP_V = 12;
+const APP_V = 13;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
@@ -819,6 +833,21 @@ function renderHome() {
   $('#todayList').innerHTML = all.length ? all.map(([r, f]) => f(r)).join('') : '<div class="empty">لسه مفيش تسجيلات النهارده 📭</div>';
   $('#setupWarn').innerHTML = cfg.url ? '' : '<div class="warn" onclick="openSettings()">⚠️ التطبيق لسه مش متوصل بشيت جوجل — دوس هنا وحط رابط السيرفر</div>';
 }
+const PDO = new Set();
+function pDetails(p, mi) {
+  const td = today(), upto = mi.filter(r => r.date <= td), kgT = upto.reduce((s, r) => s + num(r.qty), 0), amtT = upto.reduce((s, r) => s + num(r.total), 0);
+  const days = {}; upto.forEach(r => days[r.date] = (days[r.date] || 0) + num(r.qty));
+  const dk = Object.keys(days).sort(), py = st.data.payments.filter(r => r.personId === p.id);
+  const adv = py.filter(r => r.ptype === 'سلفة').reduce((s, r) => s + num(r.amount), 0), set = py.filter(r => r.ptype !== 'سلفة').reduce((s, r) => s + num(r.amount), 0);
+  const cy = p.cycle || 'شهري', pers = cy === 'شهري' ? [] : periods(cy, st.month).filter(x => x.from <= td);
+  return `<details class="pdet" ${PDO.has(p.id) ? 'open' : ''} ontoggle="this.open?PDO.add('${esc(p.id)}'):PDO.delete('${esc(p.id)}')"><summary>📋 تفاصيل</summary><div class="pd">
+    <div class="pdk">🥛 ورّد الشهر لحد النهارده: <b>${fmt(kgT)} كيلو</b></div>
+    <div>📅 أيام التوريد: <b>${dk.length}</b> يوم${dk.length ? ` · متوسط <b>${fmt(kgT / dk.length)}</b> كيلو/يوم · آخر توريد <b>${+dk[dk.length - 1].slice(8)}/${+dk[dk.length - 1].slice(5, 7)}</b>` : ''}</div>
+    <div>💰 حسابه: <b>${fmt(amtT)}</b>${adv ? ` · 💸 سلف <b style="color:var(--red)">${fmt(adv)}</b>` : ''}${set ? ` · ✅ اتصرف <b>${fmt(set)}</b>` : ''}</div>
+    ${pers.length ? `<div class="pdp"><i>الفترة</i><i>كيلو</i><i>المبلغ</i>${pers.map(x => { const o = perStats(st, p.id, x); return `<span>${perLbl(x, st.month)}</span><b>${fmt(o.kg)}</b><b>${fmt(o.amt)}</b>`; }).join('')}</div>` : ''}
+    ${dk.length ? `<div class="pdd">${dk.map(d => `<span><i>${+d.slice(8)}</i>${fmt(days[d])}</span>`).join('')}</div>` : ''}
+  </div></details>`;
+}
 function renderPeople() {
   const arr = st[pType].filter(isActive), old = st[pType].filter(p => !isActive(p));
   $('#peopleList').innerHTML = (arr.length ? arr.map(p => {
@@ -829,6 +858,7 @@ function renderPeople() {
       <div class="stats"><div><span>كيلو الشهر</span><strong>${fmt(mq)}</strong></div><div><span>حساب الشهر</span><strong>${fmt(md)}</strong></div><div><span>المتبقي له</span><strong class="${rem > 0 ? 'neg' : 'pos'}">${fmt(rem)}</strong></div></div>
       ${(() => { const cy = p.cycle || 'شهري', per = periods(cy, st.month).find(x => today() >= x.from && today() <= x.to) || periods(cy, st.month)[0], o = perStats(st, p.id, per);
         return `<div class="per">📅 حساب <b>${cy}</b> — الفترة <b>${perLbl(per, st.month)}</b>: ${fmt(o.kg)} كيلو = ${fmt(o.amt)}${o.adv ? ` · سلف <b style="color:var(--red)">${fmt(o.adv)}</b>` : ''}${o.set ? ` · اتصرف ${fmt(o.set)}` : ''} · الصافي <b>${fmt(o.net)}</b></div>`; })()}
+      ${pDetails(p, mi)}
       <div class="acts"><button class="btn sm" onclick="openPay('${pType}','${esc(p.id)}','تقفيل حساب')">✅ تقفيل</button><button class="ib" onclick="openPay('${pType}','${esc(p.id)}','سلفة')">💸 سلفة</button>
       ${p.phone ? `<a class="btn sm sec" style="text-decoration:none" href="tel:${esc(p.phone)}">📞 اتصال</a>` : ''}
       <button class="ib" onclick="editPerson('${esc(p.id)}')">✏️ تعديل</button>${delBtn(pType, p.id)}</div></div>`;
