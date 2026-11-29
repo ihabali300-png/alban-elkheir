@@ -233,6 +233,43 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 .cpick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .cpick label{display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--in);border:1px solid var(--bd);border-radius:10px;padding:6px 9px;margin:0;color:var(--txt)}
 .cpick input{width:42px;height:30px;padding:0;border:0;background:none}
+
+nav .dk{display:none}
+/* ===== 🖥️ نسخة الكمبيوتر ===== */
+@media (min-width:900px){
+  body{font-size:15.5px}
+  nav{top:0;bottom:0;left:auto;right:0;width:210px;display:flex;flex-direction:column;gap:4px;padding:84px 10px 20px;border-top:0;border-left:1px solid var(--bd);z-index:15}
+  nav .dk{display:flex}
+  nav button{flex-direction:row;justify-content:flex-start;gap:10px;font-size:15px;padding:11px 14px;border-radius:12px}
+  nav button b{font-size:20px}
+  nav button.on{background:var(--sel);color:var(--acc)}
+  nav button:hover{background:var(--card2)}
+  header{padding-right:24px;padding-left:24px;z-index:20}
+  main{max-width:1180px;margin:0 auto 0 0;margin-right:230px;padding:20px 24px 40px}
+  #t-home.on,#t-sales.on,#t-people.on,#t-credit.on,#t-rem.on{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}
+  #t-home.on{grid-template-areas:"w w" "a a" "s s" "q l" "t l" ". l"}
+  #t-home>#setupWarn{grid-area:w}#t-home>#alertBox{grid-area:a}#t-home>.stock{grid-area:s}#t-home>.qa{grid-area:q}#t-home>.today{grid-area:t}#t-home>details{grid-area:l}
+  #t-sales.on{grid-template-areas:"n x" "n m" "n p" ". p"}
+  #t-sales>.card:nth-child(1){grid-area:n}#t-sales>#cartCard{grid-area:x}#t-sales>details:nth-of-type(1){grid-area:m}#t-sales>details:nth-of-type(2){grid-area:p}
+  #t-people.on{grid-template-areas:"g g" "p f" "p y" "p ."}
+  #t-people>.seg{grid-area:g}#t-people>#peopleList{grid-area:p}#t-people>#pForm{grid-area:f}#t-people>details:last-child{grid-area:y}
+  #t-credit.on{grid-template-areas:"t t" "f c" "b c" ". c"}
+  #t-credit>.today{grid-area:t}#t-credit>#crForm{grid-area:f}#t-credit>.fbar{grid-area:b}#t-credit>#crList{grid-area:c}
+  #t-rem.on{grid-template-areas:"c r" "k r" ". r"}
+  #t-rem>.card{grid-area:c}#t-rem>#kgAl{grid-area:k}#t-rem>#remList{grid-area:r}
+  #peopleList .person,#crList .person{margin-bottom:12px}
+  .kpis{grid-template-columns:repeat(4,1fr)}.kpi.big{grid-column:span 2}
+  #charts{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+  .prods{grid-template-columns:repeat(4,1fr)}
+  .pdd{grid-template-columns:repeat(10,1fr)}
+  .modal{align-items:center}
+  .sheet{max-width:560px;border-radius:20px;border-bottom:1px solid var(--bd);animation:pop .2s}
+  @keyframes pop{from{transform:scale(.95);opacity:0}to{transform:none;opacity:1}}
+  #toast{bottom:30px}
+  button,summary,.prods button{cursor:pointer}
+  .qa button:hover,.acts2 button:hover,.btn:hover{filter:brightness(1.08)}
+}
+@media (min-width:1400px){ main{margin-right:auto;padding-right:250px} }
 </style>
 </head>
 <body>
@@ -463,6 +500,8 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
   <button data-t="exp" onclick="go('exp')"><b>🧾</b>المصاريف</button>
   <button data-t="people" onclick="go('people')"><b>🚚</b>الموردين</button>
   <button data-t="sum" onclick="go('sum')"><b>📊</b>الملخص</button>
+  <button class="dk" data-t="credit" onclick="go('credit')"><b>💳</b>الآجل</button>
+  <button class="dk" data-t="rem" onclick="go('rem')"><b>🔔</b>التذكيرات</button>
 </nav>
 
 <!-- الإعدادات -->
@@ -512,7 +551,7 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 <div id="toast"></div>
 
 <script>
-const APP_V = 23;
+const APP_V = 24;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
