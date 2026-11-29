@@ -177,7 +177,7 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 .today .tg span{display:block;font-size:11px;color:var(--mut);font-weight:700}
 .today .tg b{font-size:14px}
 #sync{font-size:11px;background:var(--card2);border:1px solid var(--bd);border-radius:20px;padding:5px 10px;white-space:nowrap;color:var(--txt);font-family:inherit;font-weight:700}
-#updBtn{display:none}#updBtn.has{display:block}
+#updBtn{display:block}
 .more{border:0;background:var(--card2);color:var(--mut);border-radius:10px;width:34px;height:34px;font-size:18px;font-weight:800;line-height:1;flex:none;font-family:inherit}
 .acts2{display:grid;grid-template-columns:1.6fr 1fr 34px;gap:6px;align-items:center}
 .acts2 button{border-radius:11px;padding:9px 6px;font-family:inherit;font-weight:800;font-size:13.5px;border:1px solid var(--bd)}
@@ -510,7 +510,7 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 <div id="toast"></div>
 
 <script>
-const APP_V = 21;
+const APP_V = 22;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
@@ -1404,7 +1404,12 @@ if (cfg.url) reloadAll(); else setTimeout(openSettings, 400);
     if ((+j.v || 0) > APP_V) { btn.classList.add('has'); setTimeout(() => show(j, false), 1500); }
     else if (/[?&]_=\d/.test(location.search)) setTimeout(() => show(j, true), 600);
   }).catch(() => {});
-  btn.addEventListener('click', () => { if (info && +info.v > APP_V && !card.classList.contains('on')) show(info, false); else doUpdate(); });
+  btn.addEventListener('click', async () => {
+    if (info && +info.v > APP_V && !card.classList.contains('on')) return show(info, false);
+    btn.classList.add('spin');
+    try { const j = await fetch('version.json?_=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); info = j; if (+j.v > APP_V) { btn.classList.remove('spin'); btn.classList.add('has'); return show(j, false); } } catch (e) {}
+    await reloadAll(); btn.classList.remove('spin'); toast('✅ عندك آخر إصدار، والبيانات اتحدثت');
+  });
   $('#updNow').addEventListener('click', doUpdate);
   $('#updLater').addEventListener('click', () => card.classList.remove('on'));
 })();
