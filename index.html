@@ -515,6 +515,7 @@ nav .dk{display:none}
       <div class="full" style="display:none"><label>الرمز السري</label><input id="s_token" dir="ltr"></div>
       <div><label>اسم المحل</label><input id="s_shop"></div>
       <div><label>العملة</label><input id="s_cur"></div>
+      <div class="full"><label>🌙 معاد قفل اليوم (بيسألك عن الباقي)</label><input type="time" id="s_close"></div>
       <div class="full"><label>بنود المصاريف (افصل بفاصلة)</label><textarea id="s_cats" rows="2"></textarea></div>
       <div class="full"><label>🎨 الثيم</label><div class="themes" id="themeGrid"></div></div>
       <div class="full"><label>🖌️ ألوان مخصصة (بتتحفظ كثيم «مخصص»)</label><div class="cpick">
@@ -548,12 +549,25 @@ nav .dk{display:none}
   <div class="total"><span id="mkDesc"></span><span id="mkTotal"></span></div>
   <div class="btnrow"><button class="btn" onclick="saveMilk()">✅ بيع واحفظ</button><button class="btn sec" onclick="closeM('mMilk')">إلغاء</button></div>
 </div></div>
+<div class="modal" id="mClose"><div class="sheet">
+  <h2 id="clTitle">🌙 قفل اليوم</h2>
+  <div class="stock" style="margin-bottom:10px"><span>🥛 متبقي من كمية اليوم</span><strong id="clLeft">0 <small>كيلو</small></strong></div>
+  <div class="hint" style="margin-bottom:8px">تحب تعمل إيه في الباقي؟ تقدر تقسمه زي ما انت عاوز 👇</div>
+  <div class="chips" style="flex-wrap:wrap;margin-bottom:10px"><button onclick="clSet(0)">↩️ كله يترحّل</button><button onclick="clSet(1)">⚠️ كله هالك</button><button onclick="clSet(.5)">½ نص ونص</button></div>
+  <div class="grid">
+    <div><label>⚠️ هالك (كيلو)</label><input type="number" inputmode="decimal" id="cl_loss" oninput="clSync('l')"></div>
+    <div><label>↩️ يترحّل لليوم الجديد</label><input type="number" inputmode="decimal" id="cl_carry" oninput="clSync('c')"></div>
+    <div class="full"><label>سبب الهالك</label><select id="cl_reason"><option>هالك آخر اليوم</option><option>حموضة / فساد</option><option>انسكاب</option><option>عطل تبريد</option></select></div>
+    <div class="full total"><span>💸 قيمة الهالك التقريبية</span><span id="clVal">0</span></div>
+  </div>
+  <div class="btnrow" style="margin-top:6px"><button class="btn" onclick="saveClose()">✅ تمام، اقفل اليوم</button><button class="btn sec" onclick="clLater()">بعدين</button></div>
+</div></div>
 <div class="modal" id="mAct" onclick="if(event.target===this)closeM('mAct')"><div class="sheet"><h2 id="actTitle"></h2><div id="actBody" class="actl"></div><button class="btn sec" onclick="closeM('mAct')">إلغاء</button></div></div>
 <div id="updCard"><div class="uh">🆕 الجديد في التحديث <b id="updVer"></b></div><ul id="updList"></ul><div class="ub"><button id="updNow">⟳ حدّث دلوقتي</button><button id="updLater">بعدين</button></div></div>
 <div id="toast"></div>
 
 <script>
-const APP_V = 25;
+const APP_V = 26;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
@@ -651,12 +665,14 @@ async function load(month) {
     return c || { month, reminders: st.reminders || [], settings: st.settings || [], products: st.products, suppliers: st.suppliers, farmers: st.farmers, balances: st.balances, data: emptyData() };
   }
 }
+let clFirst = true;
 async function reloadAll() {
   if (!cfg.url) { openSettings(); return; }
   $('#sync').textContent = '🔄 بيحمّل';
   await flush();
   st = await load(curMonth()); sumSt = null;
   renderAll();
+  if (clFirst) { clFirst = false; syncDayEnd(); setTimeout(() => { if (/closeday=1/.test(location.search)) openCloseDay(true); else checkCloseDay(); }, 800); }
   if ($('#t-sum').classList.contains('on')) loadSum();
   updSync();
 }
@@ -837,6 +853,45 @@ function renderRem() {
     (window.Notification && Notification.permission === 'default' ? `<button class="cbtn" style="width:100%;margin-bottom:12px" onclick="Notification.requestPermission().then(renderRem)">🔔 اسمح بإشعارات الموبايل</button>` : '');
 }
 setInterval(() => { try { runAlerts(); } catch (e) {} }, 30000);
+
+/* ===== 🌙 قفل اليوم: الباقي هالك ولا يترحّل ===== */
+let clDate = '', clMax = 0, clSnooze = 0;
+const addDays = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+function dayLeft(d) {
+  const src = d.slice(0, 7) === st.month ? st.data : (LS.get('kh_cache_' + d.slice(0, 7), null) || {}).data; if (!src) return 0;
+  const t = totals(Object.assign(emptyData(), src), r => r.date === d);
+  return Math.round((t.inQty + carryFor(d) - t.soldKg - t.lossQty) * 100) / 100;
+}
+const closedDay = d => String(setv('lastClosed', '')) >= d;
+function avgCost(d) { const r = st.data.intake.filter(x => x.date <= d && x.kind !== 'مرحّل' && num(x.price)); const q = r.reduce((a, x) => a + num(x.qty), 0); return q ? r.reduce((a, x) => a + num(x.total), 0) / q : 0; }
+function openCloseDay(force) {
+  const td = today(), yd = addDays(td, -1), t0 = trackStart();
+  let d = '';
+  if (t0 && yd >= t0 && !closedDay(yd) && dayLeft(yd) > 0) d = yd;
+  else if (!closedDay(td) && dayLeft(td) > 0 && (force || nowStr().slice(11) >= (cfg.closeTime || '23:00'))) d = td;
+  if (!d) { if (force) toast('✅ مفيش باقي محتاج قفل'); return false; }
+  clDate = d; clMax = dayLeft(d);
+  $('#clTitle').textContent = '🌙 قفل يوم ' + dayName(d) + ' ' + (+d.slice(8)) + '/' + (+d.slice(5, 7));
+  $('#clLeft').innerHTML = `${fmt(clMax)} <small>كيلو</small>`; clSet(0);
+  $('#mClose').classList.add('on'); return true;
+}
+function clSet(f) { const l = Math.round(clMax * f * 100) / 100; $('#cl_loss').value = l; $('#cl_carry').value = Math.round((clMax - l) * 100) / 100; clVal(); }
+function clSync(w) {
+  if (w === 'l') { const l = Math.min(clMax, Math.max(0, num($('#cl_loss').value))); $('#cl_carry').value = Math.round((clMax - l) * 100) / 100; }
+  else { const c = Math.min(clMax, Math.max(0, num($('#cl_carry').value))); $('#cl_loss').value = Math.round((clMax - c) * 100) / 100; }
+  clVal();
+}
+function clVal() { $('#clVal').textContent = money(num($('#cl_loss').value) * avgCost(clDate)); }
+function saveClose() {
+  const l = Math.min(clMax, Math.max(0, num($('#cl_loss').value)));
+  if (l > 0) doOp('add', { sheet: 'losses', record: { id: uid(), date: clDate, qty: l, value: Math.round(l * avgCost(clDate) * 100) / 100, reason: $('#cl_reason').value, notes: 'قفل اليوم' } });
+  putSet('lastClosed', clDate); closeM('mClose');
+  toast(`✅ اتقفل اليوم: ${fmt(l)} هالك · ${fmt(clMax - l)} يترحّل`);
+}
+function clLater() { clSnooze = Date.now() + 30 * 60000; closeM('mClose'); }
+function checkCloseDay() { if (Date.now() < clSnooze || $('#mClose').classList.contains('on') || document.querySelector('.modal.on')) return; openCloseDay(false); }
+function syncDayEnd() { try { if (window.KheirApp && KheirApp.setDayEnd) { const [h, m] = (cfg.closeTime || '23:00').split(':').map(Number); KheirApp.setDayEnd(h, m); } } catch (e) {} }
+setInterval(() => { try { checkCloseDay(); } catch (e) {} }, 60000);
 
 /* ===== 🥛 بيعة لبن سريعة ===== */
 let mkSize = 'كيلو';
@@ -1311,10 +1366,11 @@ function renderSum() {
 /* ===== الإعدادات ===== */
 function openSettings() {
   $('#s_url').value = cfg.url; $('#s_token').value = cfg.token; $('#s_shop').value = cfg.shop; $('#s_cur').value = cfg.cur; $('#s_cats').value = cfg.cats;
+  $('#s_close').value = cfg.closeTime || '23:00';
   $('#mSet').classList.add('on');
 }
-const readSettings = () => ({ url: $('#s_url').value.trim(), token: $('#s_token').value.trim(), shop: $('#s_shop').value.trim() || DEF_CFG.shop, cur: $('#s_cur').value.trim() || 'ج.م', cats: $('#s_cats').value.trim() || DEF_CFG.cats });
-function saveSettings() { cfg = readSettings(); LS.set('kh_cfg', cfg); closeM('mSet'); renderAll(); toast('✅ اتحفظت الإعدادات'); reloadAll(); }
+const readSettings = () => ({ closeTime: ($('#s_close') && $('#s_close').value) || '23:00', url: $('#s_url').value.trim(), token: $('#s_token').value.trim(), shop: $('#s_shop').value.trim() || DEF_CFG.shop, cur: $('#s_cur').value.trim() || 'ج.م', cats: $('#s_cats').value.trim() || DEF_CFG.cats });
+function saveSettings() { cfg = readSettings(); LS.set('kh_cfg', cfg); syncDayEnd(); closeM('mSet'); renderAll(); toast('✅ اتحفظت الإعدادات'); reloadAll(); }
 async function testConn() {
   const old = cfg; cfg = readSettings();
   try { await api('ping'); toast('✅ الاتصال تمام والرمز صح'); } catch (e) { toast('❌ ' + e.message); }

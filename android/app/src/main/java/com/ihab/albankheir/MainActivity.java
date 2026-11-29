@@ -32,6 +32,10 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public boolean hasContacts() { return true; }
+        @JavascriptInterface public void setDayEnd(int h, int m) {
+            DayEnd.prefs(MainActivity.this).edit().putInt("h", h).putInt("m", m).apply();
+            DayEnd.schedule(MainActivity.this);
+        }
     }
 
     @Override protected void onCreate(Bundle saved) {
@@ -54,7 +58,16 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        if (saved != null) web.restoreState(saved); else web.loadUrl(HOME);
+        if (saved != null) web.restoreState(saved); else web.loadUrl(getIntent().getBooleanExtra("closeday", false) ? HOME + "?closeday=1" : HOME);
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 5);
+        DayEnd.schedule(this);
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (i != null && i.getBooleanExtra("closeday", false) && web != null)
+            web.evaluateJavascript("window.openCloseDay && openCloseDay(true)", null);
     }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
