@@ -192,6 +192,16 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 .hm{font-weight:800;color:var(--acc2);margin:10px 0 2px;font-size:13px}
 .crl.hl{grid-template-columns:40px 1fr auto;font-size:12px}
 .crl.hl small{grid-column:2/4;text-align:left;color:var(--mut);font-size:10.5px;margin-top:-3px}
+.bell{position:relative}.bell i{position:absolute;top:-5px;left:-5px;background:#ef4444;color:#fff;font-size:10px;font-weight:800;font-style:normal;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 3px}
+.bell.has i{display:flex}
+.alrt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-radius:14px;padding:10px 12px;margin-bottom:8px;border:1px solid var(--bd);background:var(--card)}
+.alrt>b{font-size:22px}.alrt>div{flex:1;min-width:150px}.alrt span{display:block;font-weight:800;font-size:14px}.alrt small{color:var(--mut);font-size:11.5px}
+.alrt p{margin:0;display:flex;gap:6px}.alrt p button{border:0;border-radius:9px;padding:6px 10px;font-family:inherit;font-weight:800;font-size:12px;background:var(--acc);color:var(--onacc)}
+.alrt p button+button{background:var(--card2);color:var(--txt)}
+.alrt.rem{border-color:var(--selb);background:var(--sel)}
+.alrt.warn2{border-color:#a16207;background:#42200688}.alrt.warn2 span{color:var(--amb)}
+.alrt.bad{border-color:#7f1d1d;background:#450a0a88}.alrt.bad span{color:var(--red)}
+.item.due b{color:var(--red)}
 .warn{background:#422006;border:1px solid #a16207;color:#fde68a;border-radius:12px;padding:10px;font-size:13px;font-weight:700;margin-bottom:12px}
 #updCard{position:fixed;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top));z-index:70;max-width:420px;margin:auto;background:var(--bg);border:1px solid #a3e63599;border-radius:16px;padding:14px;box-shadow:0 8px 30px #000c;display:none}
 #updCard.on{display:block}
@@ -228,6 +238,7 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
   <h1><span id="shopName">ألبان الخير</span><small id="todayLbl"></small></h1>
   <button id="sync" onclick="reloadAll()" title="دوس للتحديث من الشيت">✅</button>
   <button class="hbtn" id="updBtn" title="تحديث التطبيق">⟳</button>
+  <button class="hbtn bell" id="bellBtn" onclick="go('rem')" title="التذكيرات">🔔<i id="bellN"></i></button>
   <button class="hbtn" onclick="openSettings()" title="الإعدادات">⚙️</button>
 </header>
 
@@ -235,6 +246,7 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
   <!-- ===== الرئيسية ===== -->
   <section class="tab on" id="t-home">
     <div id="setupWarn"></div>
+    <div id="alertBox"></div>
     <div class="stock" id="stockCard"></div>
     <div class="qa">
       <button class="pri milk" onclick="openMilk()">🥛 بيعة لبن</button>
@@ -402,6 +414,32 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
     <div id="crList"></div>
   </section>
 
+  <!-- ===== 🔔 التذكيرات والتنبيهات ===== -->
+  <section class="tab" id="t-rem">
+    <div class="card">
+      <h2>🔔 تذكير جديد</h2>
+      <div class="grid">
+        <div class="full"><label>فكّرني بـ</label><input id="rm_text" placeholder="مثلاً: حساب حمدي الأسبوعي · اتصل بأم سعيد"></div>
+        <div><label>اليوم</label><input type="date" id="rm_date"></div>
+        <div><label>الساعة</label><input type="time" id="rm_time" value="09:00"></div>
+        <div class="full"><label>مرتبط بـ (اختياري)</label><select id="rm_target"></select></div>
+        <div class="full"><div class="chips" style="flex-wrap:wrap">
+          <button onclick="rmQuick(0)">النهارده</button><button onclick="rmQuick(1)">بكرة</button><button onclick="rmQuick(7)">بعد أسبوع</button><button onclick="rmQuick(15)">بعد 15 يوم</button></div></div>
+        <div class="full"><button class="btn" onclick="saveRem()">🔔 احفظ التذكير</button></div>
+      </div>
+    </div>
+    <div id="remList"></div>
+    <details class="cur" id="kgAl"><summary>⚖️ تنبيهات الكيلوهات</summary><div class="in">
+      <div class="hint" style="margin-bottom:6px">🔔 التنبيه بيظهر قبل ما توصل للرقم بـ 2 كيلو، وتاني لما توصله</div>
+      <label>🥛 نبّهني لما المتبقي في المحل يوصل لـ (كيلو)</label>
+      <div class="btnrow" style="margin-bottom:12px"><input type="number" inputmode="decimal" id="al_stock" placeholder="مثلاً 10"><button class="btn sec" onclick="saveStockAlert()">حفظ</button></div>
+      <label>💳 حد الآجل لعميل (كيلوهات الشهر)</label>
+      <div class="grid"><div><select id="al_cust"></select></div><div><input type="number" inputmode="decimal" id="al_kg" placeholder="الحد بالكيلو"></div>
+        <div class="full"><button class="btn sec" onclick="saveCrLimit()">➕ حط الحد</button></div></div>
+      <div id="limList" style="margin-top:8px"></div>
+    </div></details>
+  </section>
+
   <!-- ===== الملخص ===== -->
   <section class="tab" id="t-sum">
     <div class="card"><label>اختار الشهر</label><input type="month" id="sumMonth" onchange="loadSum()"></div>
@@ -469,7 +507,7 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 <div id="toast"></div>
 
 <script>
-const APP_V = 18;
+const APP_V = 19;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
@@ -509,7 +547,7 @@ async function api(action, payload = {}) {
   if (!j.ok) throw new Error(j.error === 'unknown action' ? 'كود الشيت لسه قديم — حدّثه وانشره إصدار جديد' : (j.error || 'خطأ من السيرفر'));
   return j;
 }
-const LISTS = ['products', 'suppliers', 'farmers'];
+const LISTS = ['products', 'suppliers', 'farmers', 'reminders', 'settings'];
 function applyOp(s, op) {
   if (op.action === 'addMany') { op.payload.records.forEach(record => applyOp(s, { action: 'add', payload: { sheet: op.payload.sheet, record } })); return; }
   const p = op.payload, isL = LISTS.includes(p.sheet);
@@ -557,14 +595,14 @@ function updSync() {
 async function load(month) {
   try {
     const j = await api('load', { month });
-    const s = { month, products: j.products || [], suppliers: j.suppliers, farmers: j.farmers, balances: j.balances, credit: j.credit || null, data: Object.assign(emptyData(), j.data) };
+    const s = { month, reminders: j.reminders || [], settings: j.settings || [], products: j.products || [], suppliers: j.suppliers, farmers: j.farmers, balances: j.balances, credit: j.credit || null, data: Object.assign(emptyData(), j.data) };
     queue.forEach(op => applyOp(s, op));
     LS.set('kh_cache_' + month, s);
     return s;
   } catch (e) {
     const c = LS.get('kh_cache_' + month, null);
     toast(c ? '📴 بدون نت — بيعرض آخر بيانات محفوظة' : '⚠️ ' + e.message);
-    return c || { month, products: st.products, suppliers: st.suppliers, farmers: st.farmers, balances: st.balances, data: emptyData() };
+    return c || { month, reminders: st.reminders || [], settings: st.settings || [], products: st.products, suppliers: st.suppliers, farmers: st.farmers, balances: st.balances, data: emptyData() };
   }
 }
 async function reloadAll() {
@@ -584,6 +622,7 @@ function go(t) {
   window.scrollTo(0, 0);
   if (t === 'sum') loadSum();
   if (t === 'credit') { renderCredit(); crCalc(1); }
+  if (t === 'rem') renderRem();
 }
 function segExp(k) {
   $('#expBox').style.display = k === 'e' ? '' : 'none'; $('#lossBox').style.display = k === 'l' ? '' : 'none';
@@ -686,6 +725,71 @@ async function crHistory(key) {
 }
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 function crAdd(name) { $('#cr_name').value = name; $('#crForm').open = true; $('#crForm').scrollIntoView({ behavior: 'smooth' }); }
+
+/* ===== 🔔 التذكيرات والتنبيهات ===== */
+if (!st.reminders) st.reminders = []; if (!st.settings) st.settings = [];
+const setv = (k, d) => { const r = (st.settings || []).find(x => x.id === k); if (!r) return d; try { return JSON.parse(r.value); } catch (e) { return r.value; } };
+function putSet(k, v) { doOp('update', { sheet: 'settings', record: { id: k, value: JSON.stringify(v) } }); }
+function rmQuick(n) { const d = new Date(today() + 'T12:00'); d.setDate(d.getDate() + n); $('#rm_date').value = d.toISOString().slice(0, 10); }
+function saveRem() {
+  const text = $('#rm_text').value.trim(); if (!text) return toast('⚠️ اكتب التذكير');
+  doOp('add', { sheet: 'reminders', record: { id: uid(), date: $('#rm_date').value || today(), time: $('#rm_time').value || '09:00', text, target: $('#rm_target').value, done: '', notes: '' } });
+  $('#rm_text').value = ''; toast('🔔 اتحفظ التذكير');
+}
+function remDone(id) { const r = st.reminders.find(x => x.id === id); if (r) doOp('update', { sheet: 'reminders', record: Object.assign({}, r, { done: '1' }) }); toast('✅ تمام'); }
+function remSnooze(id) { const r = st.reminders.find(x => x.id === id); if (!r) return; const d = new Date(today() + 'T12:00'); d.setDate(d.getDate() + 1); doOp('update', { sheet: 'reminders', record: Object.assign({}, r, { date: d.toISOString().slice(0, 10) }) }); toast('⏰ اتأجل لبكرة'); }
+function remActs(id) { openActs('التذكير', [{ label: '⏰ أجّله لبكرة', fn: () => remSnooze(id) }, { label: '🗑️ مسح', danger: 1, fn: () => { doOp('delete', { sheet: 'reminders', id }); toast('🗑️ اتمسح'); } }]); }
+const nowStr = () => { const d = new Date(); return today() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const isDue = r => !r.done && (r.date + ' ' + (r.time || '00:00')) <= nowStr();
+function saveStockAlert() { putSet('stockAlert', num($('#al_stock').value)); toast('✅ اتحفظ تنبيه المتبقي'); }
+function saveCrLimit() {
+  const k = $('#al_cust').value, v = num($('#al_kg').value); if (!k) return toast('⚠️ اختار العميل');
+  const m = Object.assign({}, setv('crLimits', {})); if (v) m[k] = v; else delete m[k]; putSet('crLimits', m); $('#al_kg').value = ''; toast('✅ اتحفظ الحد');
+}
+function delLimit(k) { const m = Object.assign({}, setv('crLimits', {})); delete m[k]; putSet('crLimits', m); }
+const custKg = k => st.data.sales.filter(r => r.pay === 'آجل' && cKey(r.customer) === k).reduce((x, r) => x + num(r.qty), 0);
+function stockLeft() { const td = today(), t = totals(st.data, r => r.date === td); return { left: t.inQty + carryFor(td) - t.soldKg - t.lossQty, has: t.inQty + carryFor(td) > 0 }; }
+function computeAlerts() {
+  const out = [];
+  st.reminders.filter(isDue).forEach(r => out.push({ key: 'r' + r.id, cls: 'rem', icon: '🔔', text: r.text + (r.target ? ' · ' + r.target : ''), sub: `${+r.date.slice(8)}/${+r.date.slice(5, 7)} ${r.time || ''}`, btns: `<button onclick="remDone('${esc(r.id)}')">✅ تم</button><button onclick="remSnooze('${esc(r.id)}')">⏰ بكرة</button>` }));
+  const sa = num(setv('stockAlert', 0));
+  if (sa) { const { left, has } = stockLeft();
+    if (has && left <= sa) out.push({ key: 'so' + today(), cls: 'bad', icon: '🥛', text: `المتبقي وصل ${fmt(left)} كيلو`, sub: `الحد اللي حاطه ${fmt(sa)} كيلو` });
+    else if (has && left <= sa + 2) out.push({ key: 'sw' + today(), cls: 'warn2', icon: '🥛', text: `المتبقي قرّب يخلص: ${fmt(left)} كيلو`, sub: `فاضل ${fmt(left - sa)} كيلو على الحد (${fmt(sa)})` }); }
+  const lim = setv('crLimits', {}), cm = creditMap(st);
+  Object.entries(lim).forEach(([k, v]) => { const q = custKg(k), n = (cm[k] || { name: k.slice(2) }).name;
+    if (q >= v) out.push({ key: 'co' + k + v, cls: 'bad', icon: '💳', text: `${n} وصل حد الآجل: ${fmt(q)} كيلو`, sub: `الحد ${fmt(v)} كيلو الشهر ده`, btns: `<button onclick="go('credit')">افتح الآجل</button>` });
+    else if (q >= v - 2) out.push({ key: 'cw' + k + v, cls: 'warn2', icon: '💳', text: `${n} قرّب من حد الآجل: ${fmt(q)} كيلو`, sub: `فاضل ${fmt(v - q)} كيلو على الحد (${fmt(v)})`, btns: `<button onclick="go('credit')">افتح الآجل</button>` }); });
+  return out;
+}
+let ALS = new Set(LS.get('kh_alseen', []));
+function runAlerts() {
+  const al = computeAlerts();
+  $('#alertBox').innerHTML = al.map(a => `<div class="alrt ${a.cls}"><b>${a.icon}</b><div><span>${esc(a.text)}</span><small>${esc(a.sub || '')}</small></div>${a.btns ? `<p>${a.btns}</p>` : ''}</div>`).join('');
+  const n = al.length; $('#bellN').textContent = n || ''; $('#bellBtn').classList.toggle('has', !!n);
+  const fresh = al.filter(a => !ALS.has(a.key));
+  if (fresh.length) {
+    fresh.forEach(a => ALS.add(a.key)); LS.set('kh_alseen', [...ALS].slice(-300));
+    toast(fresh[0].icon + ' ' + fresh[0].text);
+    try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
+    try { if (window.Notification && Notification.permission === 'granted') fresh.forEach(a => new Notification('ألبان الخير', { body: a.icon + ' ' + a.text, icon: 'icon-192.png' })); } catch (e) {}
+  }
+}
+function renderRem() {
+  const tg = $('#rm_target'), kt = tg.value, cm = creditMap(st);
+  tg.innerHTML = '<option value="">— عام —</option>' + [...st.suppliers.filter(isActive).map(p => '🚚 ' + p.name), ...Object.values(cm).map(c => '👤 ' + c.name)].map(x => `<option>${esc(x)}</option>`).join('');
+  if (kt) tg.value = kt;
+  const ac = $('#al_cust'), ka = ac.value; ac.innerHTML = '<option value="">— اختار عميل —</option>' + Object.entries(cm).map(([k, c]) => `<option value="${esc(k)}">${esc(c.name)}</option>`).join(''); if (ka) ac.value = ka;
+  if (document.activeElement !== $('#al_stock')) $('#al_stock').value = num(setv('stockAlert', 0)) || '';
+  const lim = setv('crLimits', {});
+  $('#limList').innerHTML = Object.entries(lim).map(([k, v]) => `<div class="item"><div class="t"><b>👤 ${esc((cm[k] || { name: k.slice(2) }).name)}</b><small>الحد ${fmt(v)} كيلو · أخد الشهر ده ${fmt(custKg(k))}</small></div><button class="more" onclick="delLimit('${esc(k)}')">✖</button></div>`).join('');
+  const open = st.reminders.filter(r => !r.done).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), done = st.reminders.filter(r => r.done).slice(-20).reverse();
+  const row = r => `<div class="item ${isDue(r) ? 'due' : ''}"><div class="t"><b>${isDue(r) ? '🔴' : '🔔'} ${esc(r.text)}</b><small>${dayName(r.date)} ${+r.date.slice(8)}/${+r.date.slice(5, 7)} · ${esc(r.time || '')}${r.target ? ' · ' + esc(r.target) : ''}</small></div>${r.done ? '' : `<button class="ib" onclick="remDone('${esc(r.id)}')">✅</button>`}<button class="more" onclick="remActs('${esc(r.id)}')">⋯</button></div>`;
+  $('#remList').innerHTML = `<details class="cur" open><summary>📋 التذكيرات الجاية <span class="cnt">${open.length}</span></summary><div class="in">${open.map(row).join('') || '<div class="empty">مفيش تذكيرات 📭</div>'}</div></details>` +
+    (done.length ? `<details class="cur"><summary>✅ اللي اتعمل <span class="cnt">${done.length}</span></summary><div class="in">${done.map(row).join('')}</div></details>` : '') +
+    (window.Notification && Notification.permission === 'default' ? `<button class="cbtn" style="width:100%;margin-bottom:12px" onclick="Notification.requestPermission().then(renderRem)">🔔 اسمح بإشعارات الموبايل</button>` : '');
+}
+setInterval(() => { try { runAlerts(); } catch (e) {} }, 30000);
 
 /* ===== 🥛 بيعة لبن سريعة ===== */
 let mkSize = 'كيلو';
@@ -1078,7 +1182,8 @@ function fillSelects() {
 function renderAll() {
   if (selProd) selProd = st.products.find(p => p.id === selProd.id) || null;
   fillSelects(); fillPersonSelect(); renderProdGrid(); renderProdList();
-  renderHome(); renderLists(); renderPeople(); renderCredit();
+  renderHome(); renderLists(); renderPeople(); renderCredit(); runAlerts();
+  if ($('#t-rem').classList.contains('on')) renderRem();
   { const k = $('#cr_product').value; $('#cr_product').innerHTML = st.products.map(p => `<option>${esc(p.name)}</option>`).join(''); if (k) $('#cr_product').value = k; }
   if (!document.activeElement || !document.activeElement.closest('#dayGrid')) renderDayGrid();
   if (sumSt && $('#t-sum').classList.contains('on')) renderSum();
@@ -1247,7 +1352,7 @@ function renderCharts() {
 let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (sumSt && $('#t-sum').classList.contains('on')) renderCharts(); }, 250); });
 
 /* ===== تشغيل ===== */
-function setDates() { ['cr_date', 'dg_date', 'in_date', 'sa_date', 'ex_date', 'lo_date'].forEach(i => $('#' + i).value = today()); $('#sumMonth').value = curMonth(); }
+function setDates() { ['rm_date', 'cr_date', 'dg_date', 'in_date', 'sa_date', 'ex_date', 'lo_date'].forEach(i => $('#' + i).value = today()); $('#sumMonth').value = curMonth(); }
 let lastDay = today();
 window.addEventListener('online', () => { toast('🌐 النت رجع — بيبعت التسجيلات'); flush(); });
 setInterval(() => { if (queue.length && navigator.onLine !== false) flush(); }, 20000);   // محاولة تلقائية كل 20 ثانية
