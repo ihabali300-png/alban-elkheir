@@ -206,6 +206,7 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 .alrt.bad{border-color:#7f1d1d;background:#450a0a88}.alrt.bad span{color:var(--red)}
 .item.due b{color:var(--red)}
 .phw{display:flex;gap:6px}.phw input{flex:1;min-width:0}.phw .more{height:auto;width:44px;font-size:19px}
+.negw{margin-top:8px;background:#450a0a;border:1px solid #7f1d1d;color:#fecaca;border-radius:10px;padding:8px 10px;font-size:12.5px;font-weight:700;line-height:1.6}
 .warn{background:#422006;border:1px solid #a16207;color:#fde68a;border-radius:12px;padding:10px;font-size:13px;font-weight:700;margin-bottom:12px}
 #updCard{position:fixed;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top));z-index:70;max-width:420px;margin:auto;background:var(--bg);border:1px solid #a3e63599;border-radius:16px;padding:14px;box-shadow:0 8px 30px #000c;display:none}
 #updCard.on{display:block}
@@ -568,7 +569,7 @@ nav .dk{display:none}
 <div id="toast"></div>
 
 <script>
-const APP_V = 28;
+const APP_V = 29;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
@@ -728,6 +729,7 @@ function crCalc(setPrice) {
   $('#crDesc').textContent = `${c} × ${crZ} = ${kg(c * SIZE[crZ])}`; $('#crTotal').textContent = money(c * pr);
 }
 function saveCredit() {
+  if (!stockOk(Math.max(1, num($('#cr_count').value)) * SIZE[crZ])) return;
   const name = $('#cr_name').value.trim().replace(/\s+/g, ' ');
   if (!name) return toast('⚠️ اكتب اسم العميل');
   const count = Math.max(1, num($('#cr_count').value)), price = num($('#cr_price').value);
@@ -931,7 +933,12 @@ function mkPick(z) {
 }
 function mkStep(d) { $('#mk_count').value = Math.max(1, num($('#mk_count').value) + d); mkCalc(); }
 function mkCalc() { const c = Math.max(1, num($('#mk_count').value)); $('#mkDesc').textContent = `${c} × ${mkSize} = ${kg(c * SIZE[mkSize])}`; $('#mkTotal').textContent = money(c * milkPrice(mkSize)); }
+function stockOk(addKg) {
+  const { left } = stockLeft(); if (addKg <= left + 0.001) return true;
+  return confirm(`⚠️ الكمية دي (${fmt(addKg)} كيلو) أكبر من المتبقي (${fmt(left)} كيلو).\nلو فيه وارد لسه ماتسجلش سجّله الأول.\nتكمّل البيع برضه؟`);
+}
 function saveMilk() {
+  if (!stockOk(Math.max(1, num($('#mk_count').value)) * SIZE[mkSize])) return;
   const cust = $('#mk_cust').value.trim().replace(/\s+/g, ' ');
   if ($('#mk_pay').value === 'آجل' && !cust) return toast('⚠️ اكتب اسم العميل أو اختاره');
   const count = Math.max(1, num($('#mk_count').value)), price = milkPrice(mkSize), p = milkProd();
@@ -1005,6 +1012,7 @@ function renderCart() {
 function clearCart() { cart = []; renderCart(); }
 function saveCart() {
   if (!cart.length) return;
+  if (!stockOk(cart.reduce((x, l) => x + num(l.qty), 0))) return;
   const inv = 'F' + Date.now().toString(36).slice(-5).toUpperCase(), date = $('#sa_date').value || today();
   const customer = $('#sa_customer').value.trim().replace(/\s+/g, ' '), pay = $('#sa_pay').value;
   if (pay === 'آجل' && !customer) return toast('⚠️ اكتب اسم العميل للآجل');
@@ -1248,7 +1256,7 @@ function renderHome() {
       <div class="eqb"><span>↩️ باقي امبارح</span><b>${fmt(cLeft)}</b><small>من ${fmt(carry)} كيلو</small></div><i class="sign">=</i>
       <div class="eqb tot"><span>🥛 المتبقي</span><b>${fmt(left)}</b><small>من ${fmt(avail)} كيلو</small></div></div>
     <div class="bar"><i style="width:${pctL}%"></i></div>
-    <div class="row"><span>💰 اتباع <b>${fmt(t.soldKg)}</b>${t.lossQty ? ` · ⚠️ خسارة <b>${fmt(t.lossQty)}</b>` : ''}</span><span>${avail ? Math.round(pctL) + '% باقي' : 'لسه مفيش وارد'}</span></div>`;
+    <div class="row"><span>💰 اتباع <b>${fmt(t.soldKg)}</b>${t.lossQty ? ` · ⚠️ خسارة <b>${fmt(t.lossQty)}</b>` : ''}</span><span>${avail ? Math.round(pctL) + '% باقي' : 'لسه مفيش وارد'}</span></div>${left < -0.01 ? `<div class="negw">⚠️ اتباع ${fmt(-left)} كيلو زيادة عن الموجود — يا إما فيه وارد ماتسجلش، يا إما بيعة اتسجلت غلط. راجع «عمليات النهارده».</div>` : ''}`;
   $('#todayKpis').innerHTML = `<div class="tp"><span>💵 ربح النهارده</span><strong class="${t.profit < 0 ? 'neg' : ''}">${money(t.profit)}</strong></div>
     <div class="tg"><div><span>💰 المبيعات</span><b>${money(t.sales)}</b></div><div><span>🛒 تكلفة الوارد</span><b>${money(t.inCost)}</b></div><div><span>🧾 المصاريف</span><b>${money(t.exp)}</b></div></div>`;
   const all = [
