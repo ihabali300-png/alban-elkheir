@@ -189,6 +189,9 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 .prow{grid-template-columns:1.4fr 1fr 1fr 34px}
 .crl{display:grid;grid-template-columns:44px 1fr auto;gap:6px;border-bottom:1px dashed var(--bd);padding:2px 0}
 .crl b.neg{color:var(--red)}.crl b.pos{color:var(--grn)}
+.hm{font-weight:800;color:var(--acc2);margin:10px 0 2px;font-size:13px}
+.crl.hl{grid-template-columns:40px 1fr auto;font-size:12px}
+.crl.hl small{grid-column:2/4;text-align:left;color:var(--mut);font-size:10.5px;margin-top:-3px}
 .warn{background:#422006;border:1px solid #a16207;color:#fde68a;border-radius:12px;padding:10px;font-size:13px;font-weight:700;margin-bottom:12px}
 #updCard{position:fixed;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top));z-index:70;max-width:420px;margin:auto;background:var(--bg);border:1px solid #a3e63599;border-radius:16px;padding:14px;box-shadow:0 8px 30px #000c;display:none}
 #updCard.on{display:block}
@@ -466,7 +469,7 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 <div id="toast"></div>
 
 <script>
-const APP_V = 17;
+const APP_V = 18;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
@@ -660,10 +663,28 @@ function renderCredit() {
     const lines = [...rows.map(r => [r.date, `🧾 ${esc(r.product)} ${r.count} × ${esc(r.size)}`, '+' + fmt(r.total), 'neg']), ...pays.map(r => [r.date, '💵 تحصيل', '−' + fmt(r.amount), 'pos'])].sort((a, b) => b[0].localeCompare(a[0]));
     return `<div class="person"><div class="top"><b>👤 ${esc(c.name)}</b><small class="hint">${c.last ? 'آخر آجل ' + +c.last.slice(8) + '/' + +c.last.slice(5, 7) : ''}</small></div>
       <div class="stats"><div><span>اتسحب عليه</span><strong>${fmt(c.due)}</strong></div><div><span>دفع</span><strong>${fmt(c.paid)}</strong></div><div><span>عليه دلوقتي</span><strong class="${rem > 0.01 ? 'neg' : 'pos'}">${fmt(rem)}</strong></div></div>
-      <details class="pdet" ${CRO.has(k) ? 'open' : ''} ontoggle="this.open?CRO.add('${esc(k)}'):CRO.delete('${esc(k)}')"><summary>📋 كشف حساب الشهر</summary><div class="pd">${prev ? `<div class="crl"><span>↩️</span><span>مرحّل من الشهور اللي فاتت</span><b class="${prev > 0 ? 'neg' : 'pos'}">${fmt(prev)}</b></div>` : ''}${lines.length ? lines.map(l => `<div class="crl"><span>${+l[0].slice(8)}/${+l[0].slice(5, 7)}</span><span>${l[1]}</span><b class="${l[3]}">${l[2]}</b></div>`).join('') : 'مفيش حركة الشهر ده'}</div></details>
+      <details class="pdet" ${CRO.has(k) ? 'open' : ''} ontoggle="this.open?CRO.add('${esc(k)}'):CRO.delete('${esc(k)}')"><summary>📋 كشف حساب الشهر</summary><div class="pd">${prev ? `<div class="crl"><span>↩️</span><span>مرحّل من الشهور اللي فاتت</span><b class="${prev > 0 ? 'neg' : 'pos'}">${fmt(prev)}</b></div>` : ''}${lines.length ? lines.map(l => `<div class="crl"><span>${+l[0].slice(8)}/${+l[0].slice(5, 7)}</span><span>${l[1]}</span><b class="${l[3]}">${l[2]}</b></div>`).join('') : 'مفيش حركة الشهر ده'}<button class="cbtn" style="margin-top:8px;width:100%" onclick="crHistory('${esc(k)}')">📜 كل الحركة من أول ما بدأ</button></div></details>
       <div class="acts2"><button class="a1" onclick="collect('${esc(k)}')">💵 تحصيل</button><button class="a2" onclick="crAdd('${esc(c.name)}')">➕ آجل جديد</button><span></span></div></div>`;
   }).join('') : '<div class="card empty">مفيش عملاء آجل لسه — سجّل من «بيعة آجل لعميل» فوق ☝️</div>';
 }
+async function crHistory(key) {
+  const c = creditMap(st)[key] || { name: key.slice(2) };
+  $('#edTitle').textContent = '📜 ' + c.name + ' — كل الحركة';
+  $('#edBody').innerHTML = '<div class="full empty">⏳ بيجيب الحركة من الشيت...</div>'; $('#edSave').style.display = 'none';
+  $('#mEdit').classList.add('on');
+  try {
+    const j = await api('history', { key });
+    let bal = 0, cur = '', html = '', tDue = 0, tPaid = 0;
+    j.lines.forEach(l => {
+      const m = l.date.slice(0, 7);
+      if (m !== cur) { cur = m; html += `<div class="hm">📅 ${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}</div>`; }
+      if (l.t === 'sale') { bal += l.amount; tDue += l.amount; } else { bal -= l.amount; tPaid += l.amount; }
+      html += `<div class="crl hl"><span>${+l.date.slice(8)}/${+l.date.slice(5, 7)}</span><span>${l.t === 'sale' ? `🧾 ${esc(l.product)} ${l.count} × ${esc(l.size)}` : '💵 تحصيل'}${l.notes ? ' · ' + esc(l.notes) : ''}</span><b class="${l.t === 'sale' ? 'neg' : 'pos'}">${l.t === 'sale' ? '+' : '−'}${fmt(l.amount)}</b><small>الرصيد ${fmt(bal)}</small></div>`;
+    });
+    $('#edBody').innerHTML = `<div class="full"><div class="stats"><div><span>اتسحب عليه</span><strong>${fmt(tDue)}</strong></div><div><span>دفع</span><strong>${fmt(tPaid)}</strong></div><div><span>عليه دلوقتي</span><strong class="${bal > 0.01 ? 'neg' : 'pos'}">${fmt(bal)}</strong></div></div>${html || '<div class="empty">مفيش حركة</div>'}</div>`;
+  } catch (e) { $('#edBody').innerHTML = `<div class="full empty">⚠️ ${esc(e.message)}</div>`; }
+}
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 function crAdd(name) { $('#cr_name').value = name; $('#crForm').open = true; $('#crForm').scrollIntoView({ behavior: 'smooth' }); }
 
 /* ===== 🥛 بيعة لبن سريعة ===== */
@@ -942,6 +963,7 @@ function openForm(title, fields, vals, onSave) {
       : `<input id="ed_${k}" type="${t === 'num' ? 'number' : t === 'date' ? 'date' : 'text'}" ${t === 'num' ? 'inputmode="decimal"' : ''} value="${v}">`;
     return `<div class="${t === 'text' ? 'full' : ''}"><label>${l}</label>${inp}</div>`;
   }).join('');
+  $('#edSave').style.display = '';
   $('#edSave').onclick = () => { const v = {}; fields.forEach(([k]) => v[k] = $('#ed_' + k).value.trim()); if (onSave(v)) closeM('mEdit'); };
   $('#mEdit').classList.add('on');
 }
