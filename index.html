@@ -283,7 +283,7 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
         <div class="full total"><span>إجمالي الفاتورة</span><span id="cartTotal">0</span></div>
         <div><label>التاريخ</label><input type="date" id="sa_date"></div>
         <div><label>طريقة الدفع</label><select id="sa_pay"><option>كاش</option><option>آجل</option><option>تحويل</option></select></div>
-        <div class="full"><label>العميل</label><input id="sa_customer" placeholder="اختياري"></div>
+        <div class="full"><label>العميل</label><input id="sa_customer" list="custNames" placeholder="اختياري — ولازم لو آجل"></div>
         <div class="full btnrow"><button class="btn" onclick="saveCart()">💾 حفظ الفاتورة</button><button class="btn sec" onclick="clearCart()">إلغاء</button></div>
       </div>
     </div>
@@ -498,8 +498,10 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
   <div class="sizes" id="mkSizes"></div>
   <div class="grid" style="margin-top:10px">
     <div><label>العدد</label><div class="stepper"><button onclick="mkStep(1)">+</button><input type="number" inputmode="numeric" id="mk_count" value="1" oninput="mkCalc()"><button onclick="mkStep(-1)">−</button></div></div>
-    <div><label>طريقة الدفع</label><select id="mk_pay"><option>كاش</option><option>آجل</option><option>تحويل</option></select></div>
+    <div><label>طريقة الدفع</label><select id="mk_pay" onchange="mkPay()"><option>كاش</option><option>آجل</option><option>تحويل</option></select></div>
+    <div class="full" id="mkCustBox" style="display:none"><label>👤 العميل (اكتب اسم جديد أو اختار)</label><input id="mk_cust" list="custNames" placeholder="اسم العميل"><div class="chips" id="mkCustChips" style="flex-wrap:wrap;margin-top:6px"></div></div>
   </div>
+  <datalist id="custNames"></datalist>
   <div class="total"><span id="mkDesc"></span><span id="mkTotal"></span></div>
   <div class="btnrow"><button class="btn" onclick="saveMilk()">✅ بيع واحفظ</button><button class="btn sec" onclick="closeM('mMilk')">إلغاء</button></div>
 </div></div>
@@ -508,7 +510,7 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 <div id="toast"></div>
 
 <script>
-const APP_V = 20;
+const APP_V = 21;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
@@ -695,6 +697,7 @@ function renderCredit() {
   $('#crTop').innerHTML = `<div class="tp"><span>💳 فلوس الآجل اللي برّه</span><strong class="neg">${money(open)}</strong></div>
     <div class="tg"><div><span>👥 عليهم فلوس</span><b>${owing.length}</b></div><div><span>📝 آجل الشهر</span><b>${money(cm.sold)}</b></div><div><span>✅ اتحصّل الشهر</span><b>${money(cm.got)}</b></div></div>`;
   $('#crNames').innerHTML = ents.map(([, c]) => `<option value="${esc(c.name)}">`).join('');
+  $('#custNames').innerHTML = $('#crNames').innerHTML;
   const q = crQ.trim();
   const list = ents.filter(([, c]) => !q || c.name.includes(q)).sort((a, b) => (b[1].due - b[1].paid) - (a[1].due - a[1].paid));
   $('#crList').innerHTML = list.length ? list.map(([k, c]) => {
@@ -797,7 +800,14 @@ let mkSize = 'كيلو';
 const milkProd = () => st.products.find(p => norm0(p.name) === 'لبن') || null;
 const norm0 = n => String(n || '').trim().replace(/\s+/g, '');
 const milkPrice = z => { const p = milkProd(); const v = p ? prodPrice(p, z) : 0; return v || (z === 'نص كيلو' ? 17.5 : 35); };
+function mkPay() {
+  const on = $('#mk_pay').value === 'آجل'; $('#mkCustBox').style.display = on ? '' : 'none';
+  if (on) { const cs = Object.values(creditMap(st)).sort((a, b) => (b.last || '').localeCompare(a.last || '')).slice(0, 8);
+    $('#custNames').innerHTML = Object.values(creditMap(st)).map(c => `<option value="${esc(c.name)}">`).join('');
+    $('#mkCustChips').innerHTML = cs.map(c => `<button onclick="$('#mk_cust').value=this.textContent;document.querySelectorAll('#mkCustChips button').forEach(b=>b.classList.toggle('on',b===this))">${esc(c.name)}</button>`).join(''); }
+}
 function openMilk() {
+  $('#mk_pay').value = 'كاش'; $('#mk_cust').value = ''; mkPay();
   $('#mk_count').value = 1; $('#mkDate').textContent = dayName(today()) + ' ' + today(); mkPick(mkSize);
   $('#mMilk').classList.add('on');
 }
@@ -809,8 +819,10 @@ function mkPick(z) {
 function mkStep(d) { $('#mk_count').value = Math.max(1, num($('#mk_count').value) + d); mkCalc(); }
 function mkCalc() { const c = Math.max(1, num($('#mk_count').value)); $('#mkDesc').textContent = `${c} × ${mkSize} = ${kg(c * SIZE[mkSize])}`; $('#mkTotal').textContent = money(c * milkPrice(mkSize)); }
 function saveMilk() {
+  const cust = $('#mk_cust').value.trim().replace(/\s+/g, ' ');
+  if ($('#mk_pay').value === 'آجل' && !cust) return toast('⚠️ اكتب اسم العميل أو اختاره');
   const count = Math.max(1, num($('#mk_count').value)), price = milkPrice(mkSize), p = milkProd();
-  doOp('add', { sheet: 'sales', record: { id: uid(), date: today(), invoice: 'L' + Date.now().toString(36).slice(-5).toUpperCase(), product: p ? p.name : 'لبن', size: mkSize, count, qty: count * SIZE[mkSize], price, total: count * price, customer: '', pay: $('#mk_pay').value, notes: '' } });
+  doOp('add', { sheet: 'sales', record: { id: uid(), date: today(), invoice: 'L' + Date.now().toString(36).slice(-5).toUpperCase(), product: p ? p.name : 'لبن', size: mkSize, count, qty: count * SIZE[mkSize], price, total: count * price, customer: $('#mk_pay').value === 'آجل' ? cust : '', pay: $('#mk_pay').value, notes: '' } });
   closeM('mMilk'); toast('✅ اتباع ' + kg(count * SIZE[mkSize]) + ' لبن بـ ' + money(count * price));
 }
 
@@ -881,7 +893,9 @@ function clearCart() { cart = []; renderCart(); }
 function saveCart() {
   if (!cart.length) return;
   const inv = 'F' + Date.now().toString(36).slice(-5).toUpperCase(), date = $('#sa_date').value || today();
-  const customer = $('#sa_customer').value.trim(), pay = $('#sa_pay').value, tot = cart.reduce((s, l) => s + l.total, 0);
+  const customer = $('#sa_customer').value.trim().replace(/\s+/g, ' '), pay = $('#sa_pay').value;
+  if (pay === 'آجل' && !customer) return toast('⚠️ اكتب اسم العميل للآجل');
+  const tot = cart.reduce((s, l) => s + l.total, 0);
   cart.forEach(l => doOp('add', { sheet: 'sales', record: Object.assign({ id: uid(), date, invoice: inv, customer, pay, notes: '' }, l) }));
   cart = []; $('#sa_customer').value = ''; renderCart();
   toast('✅ اتحفظت الفاتورة ' + money(tot));
