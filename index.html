@@ -583,7 +583,7 @@ nav .dk{display:none}
 <div id="toast"></div>
 
 <script>
-const APP_V = 34;
+const APP_V = 35;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 var SYNC_EVERY = 45, nextSync = Date.now() + 45000;
@@ -756,7 +756,8 @@ const cKey = n => 'c:' + (String(n || '').trim().replace(/\s+/g, ' ') || 'بدو
 function creditMap(s) {
   if (s.credit) return s.credit;
   const m = {}; const g = (k, n) => m[k] || (m[k] = { name: n, due: 0, paid: 0, last: '', lastPay: '' });
-  s.data.sales.filter(r => r.pay === 'آجل').forEach(r => { const c = g(cKey(r.customer), String(r.customer || '').trim() || 'بدون اسم'); c.due += num(r.total); if (r.date > c.last) c.last = r.date; });
+  const b0 = today() >= BOOKS_START ? BOOKS_START : '';
+  s.data.sales.filter(r => r.pay === 'آجل' && (!b0 || r.date >= b0)).forEach(r => { const c = g(cKey(r.customer), String(r.customer || '').trim() || 'بدون اسم'); c.due += num(r.total); if (r.date > c.last) c.last = r.date; });
   s.data.payments.filter(r => r.kind === 'عميل').forEach(r => { const c = g(r.personId, r.name); c.paid += num(r.amount); });
   return m;
 }
@@ -1117,7 +1118,8 @@ function saveIntake() {
 
 /* باقي امبارح بيترحّل لوحده: باقي أي يوم = وارده + باقي اليوم اللي قبله − المباع − الخسارة */
 function leftOf(src, date, carry) { const t = totals(Object.assign(emptyData(), src), r => r.date === date); return Math.max(0, t.inQty + carry - t.soldKg - t.lossQty); }
-const STOCK_START = '2026-11-29';   // حساب المتبقي والترحيل والهالك بيبدأ من اليوم ده
+const BOOKS_START = '2026-12-01';   // 📅 بداية الحسابات الجديدة (كل حاجة بتتصفّر من هنا)
+const STOCK_START = new Date().toISOString().slice(0, 10) >= BOOKS_START ? BOOKS_START : '2026-11-29';   // المتبقي والفائض والهالك
 function trackStart() {
   let t0 = LS.get('kh_t0', '');
   const f = st.data.sales.map(r => r.date).filter(Boolean).sort()[0];
