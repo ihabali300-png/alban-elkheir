@@ -537,6 +537,7 @@ nav .dk{display:none}
       </div></div>
       <div class="full"><button class="btn" onclick="saveSettings()">💾 حفظ الإعدادات</button></div>
       <div class="full"><button class="btn sec" onclick="testConn()">🔌 تجربة الاتصال</button></div>
+      <div class="full" id="srvVer"></div>
       <div class="full hint">🔐 البيانات بتتسجل في شيت جوجل على حساب صاحب المحل بس.<br>📴 لو النت فصل، التسجيل بيتحفظ على الموبايل ويتبعت أول ما النت يرجع.</div>
     </div>
   </div>
@@ -583,7 +584,7 @@ nav .dk{display:none}
 <div id="toast"></div>
 
 <script>
-const APP_V = 35;
+const APP_V = 36;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 var SYNC_EVERY = 45, nextSync = Date.now() + 45000;
@@ -674,6 +675,7 @@ async function load(month, quiet) {
     const j = await api('load', { month });
     const s = { month, reminders: j.reminders || [], settings: j.settings || [], products: j.products || [], suppliers: j.suppliers, farmers: j.farmers, balances: j.balances, credit: j.credit || null, data: Object.assign(emptyData(), j.data) };
     queue.forEach(op => applyOp(s, op));
+    LS.set('kh_srv', 'booksStart' in j ? 'new' : 'old');
     LS.set('kh_cache_' + month, s);
     return s;
   } catch (e) {
@@ -1445,6 +1447,7 @@ function renderSum() {
 function openSettings() {
   $('#s_url').value = cfg.url; $('#s_token').value = cfg.token; $('#s_shop').value = cfg.shop; $('#s_cur').value = cfg.cur; $('#s_cats').value = cfg.cats;
   $('#s_close').value = cfg.closeTime || '23:00';
+  $('#srvVer').innerHTML = LS.get('kh_srv', '') === 'new' ? '<div class="clnote">✅ السيرفر محدّث لآخر نسخة</div>' : '<div class="negw">⚠️ السيرفر لسه على نسخة قديمة — انشر «إصدار جديد» من إدارة عمليات النشر</div>';
   $('#mSet').classList.add('on');
 }
 const readSettings = () => ({ closeTime: ($('#s_close') && $('#s_close').value) || '23:00', url: $('#s_url').value.trim(), token: $('#s_token').value.trim(), shop: $('#s_shop').value.trim() || DEF_CFG.shop, cur: $('#s_cur').value.trim() || 'ج.م', cats: $('#s_cats').value.trim() || DEF_CFG.cats });
