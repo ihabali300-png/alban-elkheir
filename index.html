@@ -211,6 +211,8 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 .clm button b{font-size:24px}.clm button small{font-size:10.5px;color:var(--mut);font-weight:700}
 .clm button.on{border-color:var(--acc);background:var(--sel);color:var(--acc)}
 .clnote{background:var(--sel);border:1px solid var(--selb);border-radius:12px;padding:10px;font-size:13.5px;font-weight:700;margin-bottom:8px}.clnote b{color:var(--acc)}
+.stm{font-style:normal;margin-inline-start:4px;padding-inline-start:6px;border-inline-start:1px solid var(--bd);color:var(--mut)}
+.stm b{display:inline-block;min-width:16px;text-align:center;color:var(--acc)}
 .negw{margin-top:8px;background:#450a0a;border:1px solid #7f1d1d;color:#fecaca;border-radius:10px;padding:8px 10px;font-size:12.5px;font-weight:700;line-height:1.6}
 .warn{background:#422006;border:1px solid #a16207;color:#fde68a;border-radius:12px;padding:10px;font-size:13px;font-weight:700;margin-bottom:12px}
 #updCard{position:fixed;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top));z-index:70;max-width:420px;margin:auto;background:var(--bg);border:1px solid #a3e63599;border-radius:16px;padding:14px;box-shadow:0 8px 30px #000c;display:none}
@@ -579,9 +581,10 @@ nav .dk{display:none}
 <div id="toast"></div>
 
 <script>
-const APP_V = 32;
+const APP_V = 33;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
+var SYNC_EVERY = 45, nextSync = Date.now() + 45000;
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -662,7 +665,7 @@ function updSync() {
   if (!cfg.url) s.textContent = '⚠️ مش متوصل';
   else if (flushing) s.textContent = '⏳ بيحفظ';
   else if (queue.length) s.textContent = '📴 ' + queue.length + ' مستني';
-  else s.textContent = '✅ محفوظ';
+  else s.innerHTML = '✅ محفوظ <i class="stm">🔄 <b id="syncT">' + Math.max(0, Math.ceil((nextSync - Date.now()) / 1000)) + '</b></i>';
 }
 async function load(month, quiet) {
   try {
@@ -687,14 +690,19 @@ function applyShared() {
 let qBusy = false;
 async function quietSync() {
   if (qBusy || !cfg.url || navigator.onLine === false || document.visibilityState !== 'visible' || document.querySelector('.modal.on')) return;
-  qBusy = true;
+  qBusy = true; nextSync = Date.now() + SYNC_EVERY * 1000;
   try {
     await flush(); if (queue.length) return;
     const n = await load(curMonth(), true);
     if (JSON.stringify(n) !== JSON.stringify(st)) { st = n; if (sumSt && sumSt.month === st.month) sumSt = st; applyShared(); renderAll(); }
   } catch (e) {} finally { qBusy = false; updSync(); }
 }
-setInterval(quietSync, 45000);
+/* ⏱️ عدّاد التحديث التلقائي ظاهر في علامة «محفوظ» */
+setInterval(() => {
+  const left = Math.ceil((nextSync - Date.now()) / 1000);
+  if (left <= 0) { nextSync = Date.now() + SYNC_EVERY * 1000; quietSync(); }
+  const c = $('#syncT'); if (c) c.textContent = qBusy ? '⏳' : Math.max(0, left);
+}, 1000);
 let clFirst = true;
 async function reloadAll() {
   if (!cfg.url) { openSettings(); return; }
@@ -705,6 +713,7 @@ async function reloadAll() {
   renderAll();
   if (clFirst) { clFirst = false; syncDayEnd(); setTimeout(() => { if (/closeday=1/.test(location.search)) openCloseDay(true); else checkCloseDay(); }, 800); }
   if ($('#t-sum').classList.contains('on')) loadSum();
+  nextSync = Date.now() + SYNC_EVERY * 1000;
   updSync();
 }
 
