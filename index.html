@@ -579,7 +579,7 @@ nav .dk{display:none}
 <div id="toast"></div>
 
 <script>
-const APP_V = 31;
+const APP_V = 32;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const LS = {
@@ -664,7 +664,7 @@ function updSync() {
   else if (queue.length) s.textContent = '📴 ' + queue.length + ' مستني';
   else s.textContent = '✅ محفوظ';
 }
-async function load(month) {
+async function load(month, quiet) {
   try {
     const j = await api('load', { month });
     const s = { month, reminders: j.reminders || [], settings: j.settings || [], products: j.products || [], suppliers: j.suppliers, farmers: j.farmers, balances: j.balances, credit: j.credit || null, data: Object.assign(emptyData(), j.data) };
@@ -673,16 +673,35 @@ async function load(month) {
     return s;
   } catch (e) {
     const c = LS.get('kh_cache_' + month, null);
+    if (quiet) throw e;
     toast(c ? '📴 بدون نت — بيعرض آخر بيانات محفوظة' : '⚠️ ' + e.message);
     return c || { month, reminders: st.reminders || [], settings: st.settings || [], products: st.products, suppliers: st.suppliers, farmers: st.farmers, balances: st.balances, data: emptyData() };
   }
 }
+/* ===== 🔗 المزامنة بين الأجهزة (موبايل + كمبيوتر) ===== */
+function applyShared() {
+  const th = setv('theme', null); if (th && th.name && JSON.stringify(th) !== JSON.stringify(TH)) applyTheme(th);
+  const c = setv('cfg', null); if (c && typeof c === 'object') { let ch = false; ['shop', 'cur', 'cats', 'closeTime'].forEach(k => { if (c[k] && c[k] !== cfg[k]) { cfg[k] = c[k]; ch = true; } }); if (ch) { LS.set('kh_cfg', cfg); fillSelects(); syncDayEnd(); } }
+  const ct = setv('charts', null); if (ct && typeof ct === 'object') Object.assign(CHT, ct);
+}
+let qBusy = false;
+async function quietSync() {
+  if (qBusy || !cfg.url || navigator.onLine === false || document.visibilityState !== 'visible' || document.querySelector('.modal.on')) return;
+  qBusy = true;
+  try {
+    await flush(); if (queue.length) return;
+    const n = await load(curMonth(), true);
+    if (JSON.stringify(n) !== JSON.stringify(st)) { st = n; if (sumSt && sumSt.month === st.month) sumSt = st; applyShared(); renderAll(); }
+  } catch (e) {} finally { qBusy = false; updSync(); }
+}
+setInterval(quietSync, 45000);
 let clFirst = true;
 async function reloadAll() {
   if (!cfg.url) { openSettings(); return; }
   $('#sync').textContent = '🔄 بيحمّل';
   await flush();
   st = await load(curMonth()); sumSt = null;
+  applyShared();
   renderAll();
   if (clFirst) { clFirst = false; syncDayEnd(); setTimeout(() => { if (/closeday=1/.test(location.search)) openCloseDay(true); else checkCloseDay(); }, 800); }
   if ($('#t-sum').classList.contains('on')) loadSum();
@@ -1414,7 +1433,7 @@ function openSettings() {
   $('#mSet').classList.add('on');
 }
 const readSettings = () => ({ closeTime: ($('#s_close') && $('#s_close').value) || '23:00', url: $('#s_url').value.trim(), token: $('#s_token').value.trim(), shop: $('#s_shop').value.trim() || DEF_CFG.shop, cur: $('#s_cur').value.trim() || 'ج.م', cats: $('#s_cats').value.trim() || DEF_CFG.cats });
-function saveSettings() { cfg = readSettings(); LS.set('kh_cfg', cfg); syncDayEnd(); closeM('mSet'); renderAll(); toast('✅ اتحفظت الإعدادات'); reloadAll(); }
+function saveSettings() { cfg = readSettings(); LS.set('kh_cfg', cfg); putSet('cfg', { shop: cfg.shop, cur: cfg.cur, cats: cfg.cats, closeTime: cfg.closeTime }); syncDayEnd(); closeM('mSet'); renderAll(); toast('✅ اتحفظت الإعدادات'); reloadAll(); }
 async function testConn() {
   const old = cfg; cfg = readSettings();
   try { await api('ping'); toast('✅ الاتصال تمام والرمز صح'); } catch (e) { toast('❌ ' + e.message); }
@@ -1458,9 +1477,10 @@ function applyTheme(t) {
 function renderThemeGrid() {
   const g = $('#themeGrid'); if (!g) return;
   const all = [...THEMES]; if (TH.name === 'مخصص') all.push(['مخصص', TH.bg, TH.card, TH.acc, TH.txt]);
-  g.innerHTML = all.map(([n, bg, card, acc, txt]) => `<button class="${TH.name === n ? 'on' : ''}" style="background:${bg};color:${txt}" onclick="applyTheme({name:'${n}'${n === 'مخصص' ? `,bg:'${bg}',card:'${card}',acc:'${acc}',txt:'${txt}'` : ''}})"><i><b style="background:${card}"></b><b style="background:${acc}"></b></i>${n === 'مخصص' ? '🎨 ' : ''}${n}</button>`).join('');
+  g.innerHTML = all.map(([n, bg, card, acc, txt]) => `<button class="${TH.name === n ? 'on' : ''}" style="background:${bg};color:${txt}" onclick="pickTheme({name:'${n}'${n === 'مخصص' ? `,bg:'${bg}',card:'${card}',acc:'${acc}',txt:'${txt}'` : ''}})"><i><b style="background:${card}"></b><b style="background:${acc}"></b></i>${n === 'مخصص' ? '🎨 ' : ''}${n}</button>`).join('');
 }
-function customTheme() { applyTheme({ name: 'مخصص', bg: $('#c_bg').value, card: $('#c_card').value, acc: $('#c_acc').value, txt: $('#c_txt').value }); }
+function pickTheme(t) { applyTheme(t); putSet('theme', t); }
+let ctT; function customTheme() { const t = { name: 'مخصص', bg: $('#c_bg').value, card: $('#c_card').value, acc: $('#c_acc').value, txt: $('#c_txt').value }; applyTheme(t); clearTimeout(ctT); ctT = setTimeout(() => putSet('theme', t), 800); }
 const cssv = k => getComputedStyle(document.documentElement).getPropertyValue('--' + k).trim();
 
 /* ===== 📊 الرسوم البيانية ثلاثية الأبعاد ===== */
@@ -1469,7 +1489,7 @@ function hueOf(c) { let [r, g, b] = hx(c).map(v => v / 255); const mx = Math.max
 function palette(n) { const acc = cssv('acc'), h0 = hueOf(acc), out = [acc]; for (let i = 1; i < n; i++) out.push(hsl2hex((h0 + i * 137.5) % 360, 72, THL ? 46 : 62)); return out; }
 const shade = (c, t) => mix(c, '#000000', t), tint = (c, t) => mix(c, '#ffffff', t);
 const CHT = LS.get('kh_charts', { prod: 'pie', exp: 'donut', sup: 'pie', daily: 'profit' });
-function setCh(k, v) { CHT[k] = v; LS.set('kh_charts', CHT); renderCharts(); }
+function setCh(k, v) { CHT[k] = v; LS.set('kh_charts', CHT); putSet('charts', CHT); renderCharts(); }
 function canvasFor(id, h) {
   const c = $('#' + id); if (!c) return null; const w = c.parentElement.clientWidth - 24 || 300, dpr = Math.min(1.75, devicePixelRatio || 1);
   c.width = w * dpr; c.height = h * dpr; c.style.height = h + 'px'; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h); return [x, w, h];
@@ -1538,7 +1558,7 @@ setInterval(() => { if (queue.length && navigator.onLine !== false) flush(); }, 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (lastDay !== today()) { lastDay = today(); setDates(); if (st.month !== curMonth()) reloadAll(); else renderHome(); }
-  flush();
+  flush(); setTimeout(quietSync, 500);
 });
 applyTheme(TH); setDates(); renderAll(); renderCart(); updSync();
 if (cfg.url) reloadAll(); else setTimeout(openSettings, 400);
