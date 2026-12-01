@@ -219,6 +219,12 @@ th{background:var(--card2);font-weight:800;color:var(--acc2)}
 .svg{font-size:11px;font-weight:700;color:var(--mut)}
 .svd{color:var(--grn);font-weight:800;animation:pop2 .3s}
 @keyframes pop2{from{transform:scale(.85);opacity:.3}to{transform:none;opacity:1}}
+.mbar{display:flex;gap:6px;align-items:center;margin-bottom:10px}
+.mbar select{flex:1;font-weight:800;text-align:center;padding:8px;background:var(--card);border-color:var(--bd)}
+.mbar button{border:1px solid var(--bd);background:var(--card);color:var(--acc);border-radius:12px;width:40px;height:40px;font-size:20px;font-weight:800;font-family:inherit}
+.vban{background:#422006;border:1px solid #a16207;color:#fde68a;border-radius:12px;padding:9px 12px;margin-bottom:12px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.vban b{color:#fff}.vban button{margin-inline-start:auto;border:0;border-radius:9px;padding:6px 10px;font-family:inherit;font-weight:800;background:var(--acc);color:var(--onacc)}
+body.pastm .mbar select{border-color:#a16207;color:var(--amb)}
 .negw{margin-top:8px;background:#450a0a;border:1px solid #7f1d1d;color:#fecaca;border-radius:10px;padding:8px 10px;font-size:12.5px;font-weight:700;line-height:1.6}
 .warn{background:#422006;border:1px solid #a16207;color:#fde68a;border-radius:12px;padding:10px;font-size:13px;font-weight:700;margin-bottom:12px}
 #updCard{position:fixed;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top));z-index:70;max-width:420px;margin:auto;background:var(--bg);border:1px solid #a3e63599;border-radius:16px;padding:14px;box-shadow:0 8px 30px #000c;display:none}
@@ -298,6 +304,8 @@ nav .dk{display:none}
 </header>
 
 <main>
+  <div class="mbar"><button onclick="mStep(-1)" aria-label="الشهر اللي فات">›</button><select id="mSel" onchange="setView(this.value)"></select><button onclick="mStep(1)" aria-label="الشهر اللي بعده">‹</button></div>
+  <div id="viewBanner"></div>
   <!-- ===== الرئيسية ===== -->
   <section class="tab on" id="t-home">
     <div id="setupWarn"></div>
@@ -588,9 +596,10 @@ nav .dk{display:none}
 <div id="toast"></div>
 
 <script>
-const APP_V = 38;
+const APP_V = 39;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
+var viewMonth = (() => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 7); })();
 var SYNC_EVERY = 45, nextSync = Date.now() + 45000;
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -705,7 +714,7 @@ async function quietSync() {
   qBusy = true; nextSync = Date.now() + SYNC_EVERY * 1000;
   try {
     await flush(); if (queue.length) return;
-    const n = await load(curMonth(), true);
+    const n = await load(viewMonth, true);
     if (JSON.stringify(n) !== JSON.stringify(st)) { st = n; if (sumSt && sumSt.month === st.month) sumSt = st; applyShared(); renderAll(); }
   } catch (e) {} finally { qBusy = false; updSync(); }
 }
@@ -720,7 +729,7 @@ async function reloadAll() {
   if (!cfg.url) { openSettings(); return; }
   $('#sync').textContent = '🔄 بيحمّل';
   await flush();
-  st = await load(curMonth()); sumSt = null;
+  st = await load(viewMonth); sumSt = null;
   applyShared();
   renderAll();
   if (clFirst) { clFirst = false; syncDayEnd(); setTimeout(() => { if (/closeday=1/.test(location.search)) openCloseDay(true); else checkCloseDay(); }, 800); }
@@ -1019,7 +1028,7 @@ function runAct(i, b) {
 }
 const SNAME = { intake: 'وارد', sales: 'بيعة', expenses: 'مصروف', losses: 'خسارة', payments: 'دفعة' };
 function recActs(sheet, id) {
-  openActs('العملية دي: ' + SNAME[sheet], [{ label: '✏️ تعديل', fn: () => editRec(sheet, id) }, { label: '🗑️ مسح', danger: 1, fn: () => { doOp('delete', { sheet, id }); toast('🗑️ اتمسحت'); } }]);
+  openActs('العملية دي: ' + SNAME[sheet], [{ label: '✏️ تعديل', fn: () => editRec(sheet, id) }, { label: '🗑️ مسح', danger: 1, fn: () => { const old = (st.data[sheet] || []).find(x => x.id === id); doOp('delete', { sheet, id }); toast('🗑️ اتمسحت'); if (old) askCarryDiff(sheet, old, null); } }]);
 }
 function personActs(id) {
   const p = st[pType].find(x => x.id === id); if (!p) return;
@@ -1277,7 +1286,7 @@ function editRec(sheet, id) {
     f.forEach(([k, , t]) => { if (t === 'num') n[k] = num(v[k]); });
     if (sheet === 'intake') n.total = n.qty * n.price;
     if (sheet === 'sales') { n.qty = n.count * (SIZE[n.size] || 1); n.total = n.count * n.price; }
-    doOp('update', { sheet, record: n }); toast('✅ اتعدل'); return true;
+    doOp('update', { sheet, record: n }); toast('✅ اتعدل'); askCarryDiff(sheet, r, n); return true;
   });
 }
 
@@ -1401,6 +1410,7 @@ function fillSelects() {
   $('#shopName').textContent = cfg.shop; document.title = cfg.shop;
 }
 function renderAll() {
+  renderMonthBar();
   if (selProd) selProd = st.products.find(p => p.id === selProd.id) || null;
   fillSelects(); fillPersonSelect(); renderProdGrid(); renderProdList();
   renderHome(); renderLists(); renderPeople(); renderCredit(); runAlerts();
@@ -1412,7 +1422,7 @@ function renderAll() {
 
 /* ===== الملخص ===== */
 async function loadSum() {
-  const m = $('#sumMonth').value || curMonth();
+  const m = $('#sumMonth').value || viewMonth;
   if (m === st.month) sumSt = st;
   else if (!sumSt || sumSt.month !== m) { $('#sumKpis').innerHTML = '<div class="empty" style="grid-column:1/-1">⏳ بيحمّل...</div>'; sumSt = await load(m); }
   renderSum();
@@ -1577,7 +1587,51 @@ function renderCharts() {
 let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (sumSt && $('#t-sum').classList.contains('on')) renderCharts(); }, 250); });
 
 /* ===== تشغيل ===== */
-function setDates() { ['rm_date', 'cr_date', 'dg_date', 'in_date', 'sa_date', 'ex_date', 'lo_date'].forEach(i => $('#' + i).value = today()); $('#sumMonth').value = curMonth(); }
+function setDates() {
+  const d = viewMonth === curMonth() ? today() : viewMonth + '-' + String(dim(viewMonth)).padStart(2, '0');
+  ['cr_date', 'dg_date', 'in_date', 'sa_date', 'ex_date', 'lo_date'].forEach(i => $('#' + i).value = d); $('#rm_date').value = today(); $('#sumMonth').value = viewMonth;
+}
+/* ===== 📅 اختيار الشهر: الحالي افتراضي، وتقدر ترجع لأي شهر قبله ===== */
+function monthOpts() {
+  const cur = curMonth(), out = []; let y = +cur.slice(0, 4), m = +cur.slice(5, 7);
+  for (let i = 0; i < 24; i++) { out.push(y + '-' + String(m).padStart(2, '0')); m--; if (!m) { m = 12; y--; } }
+  return out;
+}
+const mName = m => MONTHS[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
+function renderMonthBar() {
+  const sel = $('#mSel'); sel.innerHTML = monthOpts().map(m => `<option value="${m}">${m === curMonth() ? '📅 ' + mName(m) + ' (الحالي)' : '🗂️ ' + mName(m)}</option>`).join(''); sel.value = viewMonth;
+  const past = viewMonth !== curMonth();
+  document.body.classList.toggle('pastm', past);
+  $('#viewBanner').innerHTML = past ? `<div class="vban">👀 بتشوف حسابات <b>${mName(viewMonth)}</b> — أي تعديل أو تسجيل بيتحفظ في الشهر ده<button onclick="setView(curMonth())">↩️ ارجع لـ${mName(curMonth())}</button></div>` : '';
+}
+function mStep(d) { const o = monthOpts(), i = o.indexOf(viewMonth) - d; if (i >= 0 && i < o.length) setView(o[i]); }
+async function setView(m) {
+  if (m === viewMonth) return renderMonthBar();
+  viewMonth = m; renderMonthBar(); setDates(); $('#sync').textContent = '🔄 بيحمّل';
+  st = await load(m); sumSt = null; renderAll(); updSync();
+  if ($('#t-sum').classList.contains('on')) loadSum();
+  toast(m === curMonth() ? '📅 رجعت للشهر الحالي' : '🗂️ فتحت حسابات ' + mName(m));
+}
+/* بعد تعديل أو مسح في شهر قديم: الفرق يتضاف للشهر الحالي ولا لأ؟ */
+const MONEY = { intake: 'total', sales: 'total', expenses: 'amount', payments: 'amount', losses: 'value' };
+function askCarryDiff(sheet, oldR, newR) {
+  if (viewMonth === curMonth() || !MONEY[sheet]) return;
+  const k = MONEY[sheet], diff = Math.round((num(newR ? newR[k] : 0) - num(oldR[k])) * 100) / 100; if (!diff) return;
+  const what = sheet === 'intake' ? 'حساب المورد ' + oldR.name : sheet === 'payments' ? (oldR.kind === 'عميل' ? 'تحصيل ' : 'مدفوعات ') + oldR.name : sheet === 'sales' ? (oldR.pay === 'آجل' ? 'آجل ' + (oldR.customer || '') : 'المبيعات') : sheet === 'expenses' ? 'المصاريف' : 'الخسارة';
+  setTimeout(() => openActs(`التعديل ده غيّر ${what} بفرق ${diff > 0 ? '+' : ''}${fmt(diff)} — تضيف الفرق لـ${mName(curMonth())}؟`, [
+    { label: '➕ أيوه، ضيف الفرق للشهر الحالي', fn: () => addAdjust(sheet, oldR, diff) },
+    { label: '❌ لأ، خليه في شهره بس', fn: () => toast('👍 التعديل في شهره بس') }]), 300);
+}
+function addAdjust(sheet, r, diff) {
+  const base = { id: uid(), date: today(), notes: 'تسوية تعديل ' + mName(viewMonth) };
+  let rec;
+  if (sheet === 'intake') rec = Object.assign(base, { shift: 'صباحي', kind: 'تسوية', personId: r.personId, name: r.name, product: 'تسوية من شهر سابق', qty: 0, price: 0, total: diff });
+  else if (sheet === 'payments') rec = Object.assign(base, { kind: r.kind, personId: r.personId, name: r.name, amount: diff, ptype: r.ptype });
+  else if (sheet === 'sales') rec = Object.assign(base, { invoice: 'ADJ', product: 'تسوية من شهر سابق', size: '', count: 0, qty: 0, price: 0, total: diff, customer: r.customer || '', pay: r.pay });
+  else if (sheet === 'expenses') rec = Object.assign(base, { category: 'تسوية من شهر سابق', amount: diff });
+  else rec = Object.assign(base, { qty: 0, value: diff, reason: 'تسوية من شهر سابق' });
+  doOp('add', { sheet, record: rec }); toast('✅ الفرق ' + fmt(diff) + ' اتضاف لـ' + mName(curMonth()));
+}
 let lastDay = today();
 window.addEventListener('online', () => { toast('🌐 النت رجع — بيبعت التسجيلات'); flush(); });
 setInterval(() => { if (queue.length && navigator.onLine !== false) flush(); }, 20000);   // محاولة تلقائية كل 20 ثانية
