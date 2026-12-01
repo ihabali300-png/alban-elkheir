@@ -596,7 +596,7 @@ nav .dk{display:none}
 <div id="toast"></div>
 
 <script>
-const APP_V = 40;
+const APP_V = 41;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 var viewMonth = (() => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 7); })();
@@ -646,7 +646,8 @@ function applyOp(s, op) {
   if (!arr) return;
   const bal = id => s.balances[id] || (s.balances[id] = { due: 0, paid: 0 });
   const crd = (k, n) => { if (!s.credit) return null; return s.credit[k] || (s.credit[k] = { name: n, due: 0, paid: 0, last: '', lastPay: '' }); };
-  const eff = (r, sg) => { if (p.sheet === 'intake') bal(r.personId).due += sg * num(r.total); if (p.sheet === 'payments') bal(r.personId).paid += sg * num(r.amount);
+  const inB = r => { const d = String(r.date || ''); return d <= s.month + '-31' && (!s.booksStart || d >= s.booksStart); };
+  const eff = (r, sg) => { if (!inB(r)) return; if (p.sheet === 'intake') bal(r.personId).due += sg * num(r.total); if (p.sheet === 'payments') bal(r.personId).paid += sg * num(r.amount);
     if (p.sheet === 'sales' && r.pay === 'آجل') { const c = crd(cKey(r.customer), String(r.customer || '').trim()); if (c) { c.due += sg * num(r.total); if (sg > 0 && r.date > c.last) c.last = r.date; } }
     if (p.sheet === 'payments' && r.kind === 'عميل') { const c = crd(r.personId, r.name); if (c) c.paid += sg * num(r.amount); } };
   const i = arr.findIndex(x => x.id === (p.record ? p.record.id : p.id));
@@ -690,7 +691,7 @@ function updSync() {
 async function load(month, quiet) {
   try {
     const j = await api('load', { month });
-    const s = { month, reminders: j.reminders || [], settings: j.settings || [], products: j.products || [], suppliers: j.suppliers, farmers: j.farmers, balances: j.balances, credit: j.credit || null, data: Object.assign(emptyData(), j.data) };
+    const s = { month, booksStart: j.booksStart || '', reminders: j.reminders || [], settings: j.settings || [], products: j.products || [], suppliers: j.suppliers, farmers: j.farmers, balances: j.balances, credit: j.credit || null, data: Object.assign(emptyData(), j.data) };
     queue.forEach(op => applyOp(s, op));
     LS.set('kh_srv', (+j.v || 0) >= 3 ? 'new' : 'old');
     LS.set('kh_cache_' + month, s);
@@ -703,7 +704,15 @@ async function load(month, quiet) {
   }
 }
 /* ===== 🔗 المزامنة بين الأجهزة (موبايل + كمبيوتر) ===== */
+function fixDec1Settlements() {
+  if (st.month !== '2026-12' || setv('mig1', '') === 'done') return;
+  const moves = st.data.payments.filter(r => r.kind !== 'عميل' && r.ptype !== 'سلفة' && r.date === '2026-12-01' && !st.data.intake.some(x => x.personId === r.personId && x.date <= '2026-12-01' && String(x.ts || '') < String(r.ts || 'z')));
+  moves.forEach(r => doOp('update', { sheet: 'payments', record: Object.assign({}, r, { date: '2026-11-30', notes: (r.notes ? r.notes + ' · ' : '') + 'تقفيل حساب نوفمبر' }) }));
+  putSet('mig1', 'done');
+  if (moves.length) { toast('✅ اتصلّح ' + moves.length + ' تقفيل واتحسبوا على نوفمبر'); setTimeout(reloadAll, 3000); }
+}
 function applyShared() {
+  try { fixDec1Settlements(); } catch (e) {}
   const th = setv('theme', null); if (th && th.name && JSON.stringify(th) !== JSON.stringify(TH)) applyTheme(th);
   const c = setv('cfg', null); if (c && typeof c === 'object') { let ch = false; ['shop', 'cur', 'cats', 'closeTime'].forEach(k => { if (c[k] && c[k] !== cfg[k]) { cfg[k] = c[k]; ch = true; } }); if (ch) { LS.set('kh_cfg', cfg); fillSelects(); syncDayEnd(); } }
   const ct = setv('charts', null); if (ct && typeof ct === 'object') Object.assign(CHT, ct);
@@ -1197,10 +1206,27 @@ function resetPerson() {
   ['p_id', 'p_name', 'p_phone', 'p_price', 'p_notes'].forEach(i => $('#' + i).value = ''); $('#p_cycle').value = 'شهري';
   $('#p_btn').textContent = '💾 إضافة'; $('#p_cancel').style.display = 'none'; $('#pFormTitle').textContent = '➕ إضافة ' + PERSON[pType];
 }
-function openPay(type, id, ptype) {
+const prevMonthOf = m => { const x = new Date(m + '-15T12:00'); x.setMonth(x.getMonth() - 1); return x.toISOString().slice(0, 7); };
+async function openPay(type, id, ptype) {
   const p = st[type].find(x => x.id === id); if (!p) return;
-  const b = st.balances[id] || { due: 0, paid: 0 }, rem = Math.max(0, Math.round((b.due - b.paid) * 100) / 100);
+  const b = st.balances[id] || { due: 0, paid: 0 }, rem0 = Math.round((b.due - b.paid) * 100) / 100;
   const adv = ptype === 'سلفة';
+  // ✅ تقفيل أول الشهر: لو حساب الشهر ده لسه فاضي وليه فلوس من الشهر اللي فات → يتقفل على الشهر اللي فات
+  if (!adv && rem0 <= 0.01) {
+    const pm = prevMonthOf(st.month);
+    try {
+      const prev = await load(pm, true), pb = prev.balances[id] || { due: 0, paid: 0 }, pr = Math.round((pb.due - pb.paid) * 100) / 100;
+      if (pr > 0.01) {
+        const last = pm + '-' + String(dim(pm)).padStart(2, '0');
+        return openForm(`✅ تقفيل حساب ${mName(pm)} لـ ${p.name} — ليه ${money(pr)}`, [['date', 'التاريخ', 'date'], ['amount', 'المبلغ', 'num'], ['notes', 'ملاحظات', 'text']], { date: last, amount: pr, notes: 'تقفيل حساب ' + mName(pm) }, v => {
+          if (!num(v.amount)) return toast('⚠️ اكتب المبلغ');
+          doOp('add', { sheet: 'payments', record: { id: uid(), date: v.date || last, kind: PERSON[type], personId: p.id, name: p.name, amount: num(v.amount), ptype: 'تقفيل حساب', notes: v.notes } });
+          toast('✅ اتقفل حساب ' + mName(pm) + ' ' + money(v.amount)); return true;
+        });
+      }
+    } catch (e) {}
+  }
+  const rem = Math.max(0, rem0);
   openForm((adv ? '💸 سلفة لـ ' : '✅ تقفيل حساب ') + p.name + ' — المتبقي له ' + money(b.due - b.paid), [['date', 'التاريخ', 'date'], ['ptype', 'نوع الدفع', 'sel', ['سلفة', 'تقفيل حساب']], ['amount', 'المبلغ', 'num'], ['notes', 'ملاحظات', 'text']], { date: today(), ptype, amount: adv ? '' : rem || '', notes: '' }, v => {
     if (!num(v.amount)) return toast('⚠️ اكتب المبلغ');
     doOp('add', { sheet: 'payments', record: { id: uid(), date: v.date || today(), kind: PERSON[type], personId: p.id, name: p.name, amount: num(v.amount), ptype: v.ptype, notes: v.notes } });
