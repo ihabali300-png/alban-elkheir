@@ -596,7 +596,7 @@ nav .dk{display:none}
 <div id="toast"></div>
 
 <script>
-const APP_V = 39;
+const APP_V = 40;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 var viewMonth = (() => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 7); })();
@@ -692,7 +692,7 @@ async function load(month, quiet) {
     const j = await api('load', { month });
     const s = { month, reminders: j.reminders || [], settings: j.settings || [], products: j.products || [], suppliers: j.suppliers, farmers: j.farmers, balances: j.balances, credit: j.credit || null, data: Object.assign(emptyData(), j.data) };
     queue.forEach(op => applyOp(s, op));
-    LS.set('kh_srv', 'booksStart' in j ? 'new' : 'old');
+    LS.set('kh_srv', (+j.v || 0) >= 3 ? 'new' : 'old');
     LS.set('kh_cache_' + month, s);
     return s;
   } catch (e) {
