@@ -17,14 +17,18 @@ jobs:
         with: { node-version: '20' }
       - name: Build installer
         working-directory: desktop
+        env: { KHEIR_KEY: '${{ secrets.KHEIR_KEY }}' }
+        shell: bash
         run: |
+          test -n "$KHEIR_KEY" || (echo "::error::ضيف KHEIR_KEY في Settings > Secrets > Actions" && exit 1)
+          node -e "require('fs').writeFileSync('key.js','module.exports='+JSON.stringify(process.env.KHEIR_KEY))"
           npm install --no-audit --no-fund
           npx electron-builder --win nsis --publish never
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: desktop
-          name: ألبان الخير — نسخة الكمبيوتر
-          body: "نزّل Alban-Elkheir-Setup.exe وشغّله على ويندوز"
+          tag_name: desktop-v${{ github.run_number }}
+          name: ألبان الخير — نسخة الكمبيوتر ${{ github.run_number }}
+          body: "نزّل Alban-Elkheir-Setup.exe وشغّله على ويندوز (نسخة مخفية فيها المفتاح، متشاركهاش)"
           files: desktop/dist/Alban-Elkheir-Setup.exe
+          draft: true
           make_latest: false
-          overwrite_files: true

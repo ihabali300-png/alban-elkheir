@@ -596,7 +596,7 @@ nav .dk{display:none}
 <div id="toast"></div>
 
 <script>
-const APP_V = 41;
+const APP_V = 42;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 var viewMonth = (() => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 7); })();
@@ -631,11 +631,13 @@ let pType = 'suppliers', inK = 'مورد', selProd = null, selSize = 'كيلو',
 const F = { sales: { q: '', d: '' }, intake: { q: '', d: '' }, expenses: { q: '', d: '' } };
 
 /* ===== السيرفر ===== */
+/* المفتاح السري جاي من التطبيق (APK أو برنامج الكمبيوتر)، مش مكتوب في الكود */
+function apiKey() { try { if (window.KheirApp && KheirApp.getKey) { const k = KheirApp.getKey(); if (k) return k; } } catch (e) {} try { if (window.KheirDesk) { const k = KheirDesk.getKey(); if (k) return k; } } catch (e) {} return cfg.token || ''; }
 async function api(action, payload = {}) {
   if (!cfg.url) throw new Error('حط رابط السيرفر في الإعدادات');
-  const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, token: cfg.token }, payload)) });
+  const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, token: apiKey() }, payload)) });
   const j = await r.json();
-  if (!j.ok) throw new Error(j.error === 'unknown action' ? 'كود الشيت لسه قديم — حدّثه وانشره إصدار جديد' : (j.error || 'خطأ من السيرفر'));
+  if (!j.ok) throw new Error(j.error === 'unknown action' ? 'كود الشيت لسه قديم — حدّثه وانشره إصدار جديد' : j.error === 'unauthorized' ? '🔐 النسخة دي قديمة — نزّل آخر APK من GitHub' : (j.error || 'خطأ من السيرفر'));
   return j;
 }
 const LISTS = ['products', 'suppliers', 'farmers', 'reminders', 'settings'];

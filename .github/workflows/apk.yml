@@ -17,7 +17,11 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
+      - name: Check key
+        env: { KHEIR_KEY: '${{ secrets.KHEIR_KEY }}' }
+        run: test -n "$KHEIR_KEY" || (echo "::error::ضيف KHEIR_KEY في Settings > Secrets > Actions" && exit 1)
       - name: Build
+        env: { KHEIR_KEY: '${{ secrets.KHEIR_KEY }}' }
         run: gradle -p android assembleRelease --no-daemon
       - name: Rename
         run: cp android/app/build/outputs/apk/release/app-release.apk Alban-Elkheir.apk
@@ -25,6 +29,6 @@ jobs:
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: ألبان الخير v1.0.${{ github.run_number }}
-          body: "تطبيق ألبان الخير — نزّل Alban-Elkheir.apk وثبّته"
+          body: "تطبيق ألبان الخير — نزّل Alban-Elkheir.apk وثبّته (نسخة مخفية فيها المفتاح، متشاركهاش)"
           files: Alban-Elkheir.apk
-          make_latest: true
+          draft: true

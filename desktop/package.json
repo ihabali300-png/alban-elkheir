@@ -10,7 +10,7 @@
   "build": {
     "appId": "com.ihab.albankheir",
     "productName": "Alban Elkheir",
-    "files": ["main.js", "icon.png"],
+    "files": ["main.js", "preload.js", "key.js", "icon.png"],
     "win": { "icon": "icon.png", "target": ["nsis"] },
     "nsis": {
       "oneClick": true,

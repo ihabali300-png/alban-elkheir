@@ -20,6 +20,7 @@ public class MainActivity extends Activity {
     private static final String HOME = "https://ihabali300-png.github.io/alban-elkheir/";
     private static final int PICK_CONTACT = 41;
     private WebView web;
+    private volatile String curUrl = "";
 
     /** Bridge used by the page: window.KheirApp.pickContact() → opens the phone's contacts. */
     public class Bridge {
@@ -32,6 +33,8 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public boolean hasContacts() { return true; }
+        /** المفتاح السري للشيت — بيتدّي بس لصفحة التطبيق نفسها. */
+        @JavascriptInterface public String getKey() { return curUrl.startsWith(HOME) ? BuildConfig.API_KEY : ""; }
         @JavascriptInterface public void setDayEnd(int h, int m) {
             DayEnd.prefs(MainActivity.this).edit().putInt("h", h).putInt("m", m).apply();
             DayEnd.schedule(MainActivity.this);
@@ -51,6 +54,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "KheirApp");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap f) { curUrl = url == null ? "" : url; }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
                 if ("ihabali300-png.github.io".equals(u.getHost())) return false;

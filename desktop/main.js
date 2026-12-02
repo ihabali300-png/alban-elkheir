@@ -2,6 +2,7 @@
 const { app, BrowserWindow, shell, Menu } = require('electron');
 const HOME = 'https://ihabali300-png.github.io/alban-elkheir/';
 const OWN = 'ihabali300-png.github.io';
+let KEY = ''; try { KEY = require('./key.js'); } catch (_) {} // بيتعمل وقت البناء من GitHub Secrets
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
@@ -16,7 +17,7 @@ function create() {
     width: 1300, height: 820, minWidth: 380, minHeight: 600,
     backgroundColor: '#050f08', title: 'ألبان الخير', icon: __dirname + '/icon.png',
     autoHideMenuBar: true,
-    webPreferences: { partition: 'persist:kheir', contextIsolation: true, spellcheck: false }
+    webPreferences: { partition: 'persist:kheir', contextIsolation: true, spellcheck: false, preload: __dirname + '/preload.js', additionalArguments: ['--kheir-key=' + KEY] }
   });
   Menu.setApplicationMenu(null);
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
