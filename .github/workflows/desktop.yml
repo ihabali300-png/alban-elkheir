@@ -1,4 +1,5 @@
 name: Build Windows app
+# build with KHEIR_KEY
 on:
   push:
     paths: ['desktop/**', '.github/workflows/desktop.yml']
