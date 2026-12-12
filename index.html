@@ -596,7 +596,7 @@ nav .dk{display:none}
 <div id="toast"></div>
 
 <script>
-const APP_V = 42;
+const APP_V = 43;
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 var viewMonth = (() => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 7); })();
@@ -865,7 +865,7 @@ function crAdd(name) { $('#cr_name').value = name; $('#crForm').open = true; $('
 
 /* ===== 🔔 التذكيرات والتنبيهات ===== */
 if (!st.reminders) st.reminders = []; if (!st.settings) st.settings = [];
-const setv = (k, d) => { const r = (st.settings || []).find(x => x.id === k); if (!r) return d; try { return JSON.parse(r.value); } catch (e) { return r.value; } };
+const setv = (k, d) => { const r = (st.settings || []).find(x => x.id === k); if (!r || r.value === 0 || r.value === '0' || r.value === '') return d; try { return JSON.parse(r.value); } catch (e) { return r.value; } };
 function putSet(k, v) { doOp('update', { sheet: 'settings', record: { id: k, value: JSON.stringify(v) } }); }
 function rmQuick(n) { const d = new Date(today() + 'T12:00'); d.setDate(d.getDate() + n); $('#rm_date').value = d.toISOString().slice(0, 10); }
 function saveRem() {
@@ -950,7 +950,8 @@ function dayLeft(d) {
   const t = totals(Object.assign(emptyData(), src), r => r.date === d);
   return Math.round((t.inQty + carryFor(d) - t.soldKg - t.lossQty) * 100) / 100;
 }
-const closedDay = d => String(setv('lastClosed', '')) >= d;
+const lastClosedV = () => { const a = String(setv('lastClosed', '') || ''), b = String(LS.get('kh_lastClosed', '') || ''); return a > b ? a : b; };
+const closedDay = d => /^\d{4}-\d\d-\d\d$/.test(lastClosedV()) && lastClosedV() >= d;
 function avgCost(d) { const r = st.data.intake.filter(x => x.date <= d && x.kind !== 'مرحّل' && num(x.price)); const q = r.reduce((a, x) => a + num(x.qty), 0); return q ? r.reduce((a, x) => a + num(x.total), 0) / q : 0; }
 function openCloseDay(force) {
   const td = today(), yd = addDays(td, -1), t0 = trackStart();
@@ -981,7 +982,7 @@ function clVal() { $('#clVal').textContent = money(num($('#cl_loss').value) * av
 function saveClose() {
   const l = Math.min(clMax, Math.max(0, num($('#cl_loss').value)));
   if (l > 0) doOp('add', { sheet: 'losses', record: { id: uid(), date: clDate, qty: l, value: Math.round(l * avgCost(clDate) * 100) / 100, reason: $('#cl_reason').value, notes: 'قفل اليوم' } });
-  putSet('lastClosed', clDate); closeM('mClose');
+  if (clDate > lastClosedV()) { LS.set('kh_lastClosed', clDate); putSet('lastClosed', clDate); } closeM('mClose');
   toast(`✅ اتقفل اليوم: ${fmt(l)} هالك · ${fmt(clMax - l)} فائض اتضاف لبكرة`);
 }
 function clLater() { clSnooze = Date.now() + 30 * 60000; closeM('mClose'); }
