@@ -1,5 +1,5 @@
 name: Build Android APK
-# build with KHEIR_KEY
+# build with KHEIR_KEY (rebuilt 2026-12-13 after key change)
 on:
   push:
     paths: ['android/**', '.github/workflows/apk.yml']
